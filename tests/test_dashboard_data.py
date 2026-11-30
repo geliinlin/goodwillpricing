@@ -47,26 +47,27 @@ class DashboardDataTests(unittest.TestCase):
         with self.assertRaises(data.DashboardPermissionError):
             data._verify_user(ScriptedConnection([]), {"user_type": "Visitor", "user_id": 5})
 
-    def test_admin_kpis_and_recent_global_query(self):
+    def test_admin_kpis_without_unneeded_recent_query(self):
         metrics = {"active_guidelines": 336, "active_users": 6, "decisions": 8, "overrides": 2}
-        con = ScriptedConnection([[verified("Administrator")], [metrics], [{"decision_id": 10}]])
+        con = ScriptedConnection([[verified("Administrator")], [metrics]])
         output = data.get_admin_snapshot(ADMIN, lambda: con)
         self.assertEqual(output["metrics"], metrics)
-        self.assertEqual(output["recent"], [{"decision_id": 10}])
+        self.assertEqual(output["recent"], [])
         self.assertIn("Guideline_Is_Active = 1", con.statements[1][0])
-        self.assertNotIn("WHERE d.Staff_Id", con.statements[2][0])
+        self.assertEqual(len(con.statements), 2)
         self.assertTrue(con.closed)
         self.assertTrue(all(c.closed for c in con.cursors))
 
     def test_staff_kpis_are_scoped_to_authenticated_user(self):
         con = ScriptedConnection([[verified("Employee")], [
             {"my_decisions": 3, "today_decisions": None, "my_overrides": 1}
-        ], [{"decision_id": 8}]])
+        ]])
         output = data.get_staff_snapshot(STAFF, lambda: con)
         self.assertEqual(output["metrics"], {"my_decisions": 3, "today_decisions": 0, "my_overrides": 1})
         self.assertIn("WHERE d.Staff_Id = %s", con.statements[1][0])
         self.assertEqual(con.statements[1][1], (5,))
-        self.assertEqual(con.statements[2][1], (5,))
+        self.assertEqual(output["recent"], [])
+        self.assertEqual(len(con.statements), 2)
         self.assertTrue(con.closed)
 
     def test_admin_cannot_request_staff_snapshot(self):

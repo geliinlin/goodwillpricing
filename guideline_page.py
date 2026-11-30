@@ -5,6 +5,7 @@ one workspace: select a guideline at left, update it at right.
 """
 
 from collections import Counter
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 
@@ -91,36 +92,52 @@ def _fields(lookups, prefix, row=None, *, compact=False):
 
     for index, (_, field, _, label) in enumerate(ordered_lookups):
         choices = lookups[field]
-        if field == 'Category_Id' and values.get('Item_Type_Id') is not None:
-            parents = lookups.get('Category_Item_Type', {})
-            if 'Category_Item_Type' in lookups:
-                choices = {k: v for k, v in choices.items()
-                           if parents.get(k) == values['Item_Type_Id']}
+        if field in ('Category_Id', 'Brand_Id'):
+            selected_type = values.get('Item_Type_Id')
+            parent_key = 'Category_Item_Type' if field == 'Category_Id' else 'Brand_Item_Type'
+            parents = lookups.get(parent_key, {})
+            choices = {k: v for k, v in choices.items()
+                       if selected_type is not None and parents.get(k) == selected_type}
+        # Native empty placeholder instead of a synthetic "Select..." option.
         ids = list(choices)
-        selected = ids.index(row[field]) if row.get(field) in ids else 0
+        selected = ids.index(row.get(field)) if row.get(field) in ids else None
         widget_key = (f"{prefix}_{field}_{values['Item_Type_Id']}"
-                      if field == "Category_Id" and values.get("Item_Type_Id") is not None
+                      if field in ('Category_Id', 'Brand_Id') and values.get("Item_Type_Id") is not None
                       else f"{prefix}_{field}")
+        widget_args = dict(index=selected, placeholder='Choose an option',
+                           format_func=choices.__getitem__, key=widget_key,
+                           disabled=field in ('Category_Id', 'Brand_Id')
+                           and values.get('Item_Type_Id') is None)
         if compact:
-            values[field] = st.selectbox(
-                label, ids, index=selected, format_func=choices.get,
-                key=widget_key,
-            )
+            values[field] = st.selectbox(label, ids, **widget_args)
         else:
             with cols[index % 2]:
-                values[field] = st.selectbox(
-                    label, ids, index=selected, format_func=choices.get,
-                    key=widget_key,
-                )
+                values[field] = st.selectbox(label, ids, **widget_args)
     price = st.text_input(
         "Suggested price ($)",
         value=str(row.get("Guideline_Suggested_Price", "")),
         placeholder="12.99", key=f"{prefix}_price",
     )
-    active = st.checkbox(
-        "Active", value=bool(row.get("Guideline_Is_Active", True)),
-        key=f"{prefix}_active",
-    )
+    # Editing status is a draft until Save Guideline is clicked.
+    # Save and Cancel are rendered together at the bottom of the editor.
+    original_active = bool(row.get("Guideline_Is_Active", True))
+    with st.container(key='gw_guideline_status_actions'):
+        chosen_status = st.segmented_control(
+            'Guideline status', options=['Active', 'Inactive'],
+            default='Active' if original_active else 'Inactive',
+            selection_mode='single', key=f'{prefix}_status',
+        )
+        active = None if chosen_status not in ('Active', 'Inactive') else chosen_status == 'Active'
+        if active is not None:
+            saved_status = 'Active' if original_active else 'Inactive'
+            if active != original_active:
+                st.html('<div class="gw-guideline-status-dirty">'
+                        f'Saved: <b>{saved_status}</b> · Pending: <b>{chosen_status}</b>'
+                        '<small>● Unsaved change — click Save Guideline to apply.</small></div>')
+            else:
+                st.caption(f'Saved status: {saved_status} · No pending status change')
+        else:
+            st.warning('Choose Active or Inactive before saving.')
     return values, price, active
 
 
@@ -158,8 +175,9 @@ def _table(rows):
                 f'<span class="gw-legend gw-legend-inactive">● Inactive Guidelines <strong>{inactive_total:,}</strong></span>'
                 '</div>'
             )
-        st.html('''<div class="gw-panel-sub">Select a row to edit. Click the column headings
-                  below to build prioritized sorts. Choose values to filter each column.</div>''')
+        st.html('''<div class="gw-panel-sub">Select a row to edit. Use the sort buttons
+                  above the filters to control the priority (1, 2, 3...). The data grid
+                  does not apply a second independent sort.</div>''')
 
         sorts = list(st.session_state.get('gw_guideline_sorts', []))
         headers = st.columns([.73, 1.25, 1.25, 1.25, 1.1, 1.2], gap="small")
@@ -245,9 +263,11 @@ def _table(rows):
             'filters': selected, 'status': status_filter, 'sorts': sorts,
             'ids': [int(row['Guideline_Id']) for row in visible],
         }, sort_keys=True)
-        grid_key = 'gw_guideline_grid_' + hashlib.sha256(grid_state.encode()).hexdigest()[:12]
+        grid_key = 'gw_guideline_grid_custom_sort_v2_' + hashlib.sha256(grid_state.encode()).hexdigest()[:12]
         event = st.dataframe(
             styler, key=grid_key, hide_index=True,
+            # Native sorting is intercepted by the CSS header shield. Only
+            # the numbered custom buttons change the canonical sort order.
             on_select='rerun', selection_mode='single-row',
             width="stretch",
             height=min(650, 42 * len(visible) + 43),
@@ -304,6 +324,9 @@ def _editor(user, lookups, rows):
         st.subheader(f"Update Guideline #{selection}" if editing else "Add New Guideline")
         if editing:
             st.caption("Price or attribute changes create a new version and deactivate the old guideline.")
+        # Keep Save and Cancel on one bottom row, with identical button heights.
+        attributes, price, active = None, None, None
+        missing_attributes = True
         if stale:
             st.warning("This guideline changed. Reload it before saving.")
             if st.button("Reload selected guideline", key="gw_reload_selected"):
@@ -314,35 +337,59 @@ def _editor(user, lookups, rows):
             epoch = st.session_state.get("gw_guideline_epoch", 0)
             prefix = f"gw_form_{selection}_{epoch}"
             initial_row = snapshot if editing else None
-            # The category list must rerender when Item Type changes.
-            attributes, price, active = _fields(lookups, prefix, initial_row, compact=True)
-            if st.button("Save Guideline", type="primary"):
-                try:
-                    saved_id = save_guideline(
-                        user, attributes, price, active,
-                        guideline_id=selection if editing else None,
-                        expected_token=snapshot_token(snapshot) if editing else None,
-                    )
-                except (GuidelineError, PermissionError, mysql.connector.Error, RuntimeError) as exc:
-                    _error(exc)
-                else:
-                    _notice(f"Guideline #{saved_id} saved successfully.")
+            attributes, price, active = _fields(
+                lookups, prefix, initial_row, compact=True)
+            missing_attributes = any(value is None for value in attributes.values())
+            if missing_attributes:
+                st.caption('Choose a Category and Brand Tier for the selected Item Type.')
 
-            if editing:
-                target = not bool(snapshot["Guideline_Is_Active"])
-                label = "Activate Guideline" if target else "Deactivate Guideline"
-                if st.button(label, key=f"gw_toggle_{selection}"):
-                    try:
-                        set_guideline_active(user, selection, target, snapshot_token(snapshot))
-                    except (GuidelineError, PermissionError, mysql.connector.Error, RuntimeError) as exc:
-                        _error(exc)
-                    else:
-                        _notice(f"Guideline #{selection} is now {'active' if target else 'inactive'}.")
-        if st.button("Cancel", key="gw_close_editor"):
+        # GW_SAVE_RULES_20261130: compare the complete draft to the saved guideline.
+        # Cosmetic price formatting such as 4.790 vs 4.79 is not a change.
+        price_text = str(price or '').strip()
+        guideline_changed = not editing
+        if editing and snapshot and not stale and attributes is not None:
+            original_price_text = str(snapshot.get('Guideline_Suggested_Price') or '').strip()
+            try:
+                price_changed = Decimal(price_text) != Decimal(original_price_text)
+            except (InvalidOperation, ValueError):
+                price_changed = price_text != original_price_text
+            guideline_changed = (
+                price_changed
+                or any(attributes.get(field) != snapshot.get(field)
+                       for field in ATTRIBUTE_FIELDS)
+                or active != bool(snapshot.get('Guideline_Is_Active'))
+            )
+        save_disabled = (stale or active is None or missing_attributes
+                         or not price_text or not guideline_changed)
+
+        with st.container(key='gw_guideline_editor_actions'):
+            save_col, cancel_col, _ = st.columns(
+                [1.45, 1.0, 1.1], gap='small', vertical_alignment='center')
+            with save_col:
+                save_requested = st.button(
+                    "Save Guideline", type="primary",
+                    width="stretch", disabled=save_disabled,
+                )
+            with cancel_col:
+                cancel_requested = st.button(
+                    "Cancel", key="gw_close_editor", type="secondary", width="stretch",
+                )
+
+        if cancel_requested:
             st.session_state.pop("gw_guideline_editor", None)
             st.session_state.pop("gw_guideline_snapshot", None)
             st.rerun()
-
+        elif save_requested and not save_disabled:
+            try:
+                saved_id = save_guideline(
+                    user, attributes, price, active,
+                    guideline_id=selection if editing else None,
+                    expected_token=snapshot_token(snapshot) if editing else None,
+                )
+            except (GuidelineError, PermissionError, mysql.connector.Error, RuntimeError) as exc:
+                _error(exc)
+            else:
+                _notice(f"Guideline #{saved_id} saved successfully.")
 
 
 

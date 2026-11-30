@@ -39,7 +39,7 @@ class GuidelineOverviewLayoutTests(unittest.TestCase):
         self.assertIn('top: calc(var(--gw-nav-height) + 14px)', self.css)
 
     def test_editing_sorting_and_status_filter_unchanged(self):
-        for token in ('save_guideline(', 'set_guideline_active(',
+        for token in ('save_guideline(', 'segmented_control(',
                       "on_select='rerun'", 'gw_filter_status', 'next_sort(sorts, key)'):
             self.assertIn(token, self.source)
 

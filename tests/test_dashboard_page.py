@@ -79,8 +79,10 @@ class DashboardPageTests(unittest.TestCase):
         }):
             page.show_staff_dashboard(STAFF, Mock())
         rendered = ''.join(self.ui.markdowns)
-        for label in ("Start New Pricing", "Item Details", "Recommendation", "Final Decision", "Print Tag"):
+        for label in ("Item Details", "Recommendation", "Final Decision", "Print Tag"):
             self.assertIn(label, rendered)
+        for removed in ("PRIMARY ACTION", "Start New Pricing", "Enter item details, check"):
+            self.assertNotIn(removed, rendered)
         self.assertIn("gw_staff_start", [c[1].get("key") for c in self.ui.button_calls])
 
     def test_staff_cannot_view_admin_dashboard(self):

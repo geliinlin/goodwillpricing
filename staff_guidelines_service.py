@@ -43,7 +43,7 @@ def get_staff_guidelines(user: Mapping[str, Any],
             JOIN ITEM_TYPE AS it ON it.Item_Type_Id = g.Item_Type_Id
             JOIN CATEGORY AS c ON c.Category_Id = g.Category_Id
                               AND c.Item_Type_Id = g.Item_Type_Id
-            JOIN BRAND AS b ON b.Brand_Id = g.Brand_Id
+            JOIN BRAND AS b ON b.Brand_Id = g.Brand_Id AND b.Item_Type_Id = g.Item_Type_Id
             JOIN ITEM_CONDITION AS ic ON ic.Condition_Id = g.Condition_Id
             WHERE g.Guideline_Is_Active = 1
               AND it.Item_Type_Is_Active = 1
@@ -106,9 +106,10 @@ def get_staff_attribute_descriptions(
               JOIN ITEM_TYPE it ON it.Item_Type_Id = c.Item_Type_Id
              WHERE c.Category_Is_Active = 1 AND it.Item_Type_Is_Active = 1
             UNION ALL
-            SELECT 'Brand Tiers', Brand_Id, Brand_Name,
-                   COALESCE(Brand_Description, ''), NULL
-              FROM BRAND WHERE Brand_Is_Active = 1
+            SELECT 'Brand Tiers', b.Brand_Id, b.Brand_Name,
+                   COALESCE(b.Brand_Description, ''), it.Item_Type_Name
+              FROM BRAND b JOIN ITEM_TYPE it ON it.Item_Type_Id=b.Item_Type_Id
+             WHERE b.Brand_Is_Active = 1 AND it.Item_Type_Is_Active = 1
             UNION ALL
             SELECT 'Item Conditions', Condition_Id, Condition_Name,
                    COALESCE(Condition_Description, ''), NULL

@@ -276,7 +276,8 @@ def get_report_snapshot(
         staff = _rows(conn, f"""
             SELECT u.User_Id AS staff_id,
                    CONCAT(u.User_First_Name, ' ', u.User_Last_Name) AS staff_name,
-                   COALESCE(b.Branch_Name, 'Unknown') AS branch_name,
+                   CASE WHEN d.Decision_Branch_Id IS NULL THEN 'Not recorded (legacy)'
+                        ELSE COALESCE(b.Branch_Name, 'Unknown branch') END AS branch_name,
                    u.User_Is_Active AS is_active,
                    COUNT(*) AS items_priced,
                    AVG(d.Decision_Final_Price) AS average_final_price,

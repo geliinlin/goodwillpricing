@@ -68,7 +68,7 @@ def _attribute_reference(user: Mapping[str, Any]) -> None:
         display = {'Name': str(record.get('attribute_name') or ''),
                    'Description': str(record.get('description') or '').strip()
                                   or 'No description provided yet.'}
-        if chosen == 'Categories':
+        if chosen in ('Categories', 'Brand Tiers'):
             display = {'Item Type': str(record.get('item_type_name') or ''), **display}
         records.append(display)
     if records:
@@ -96,7 +96,7 @@ def show_staff_guidelines(user: Mapping[str, Any],
 
     _intro('Store Operations', 'Pricing Guidelines',
            'Browse current suggested prices by item type, category, brand tier and condition.')
-    st.caption('Read-only reference · Active guidelines only · Corporate suggested prices')
+    st.caption('Read-only · Active guidelines · Corporate suggested prices')
 
     # Loading the reference is opt-in so a collapsed section does not run
     # five-table SQL on every visit to Guidelines.
@@ -110,10 +110,10 @@ def show_staff_guidelines(user: Mapping[str, Any],
     in_type = [r for r in rows if item_type == 'All' or r['item_type'] == item_type]
     with category_col:
         category = st.selectbox('Category', _options(in_type, 'category'),
-                                key='gw_learn_category')
+                                key=f'gw_learn_category_{item_type}')
     with brand_col:
-        brand = st.selectbox('Brand Tier', _options(rows, 'brand_tier'),
-                             key='gw_learn_brand')
+        brand = st.selectbox('Brand Tier', _options(in_type, 'brand_tier'),
+                             key=f'gw_learn_brand_{item_type}')
     with condition_col:
         condition = st.selectbox('Condition', _options(rows, 'item_condition'),
                                  key='gw_learn_condition')
@@ -148,8 +148,7 @@ def show_staff_guidelines(user: Mapping[str, Any],
             'Suggested Price': price_label,
         })
     st.dataframe(table_rows, hide_index=True, width='stretch',
-                 height=min(640, max(180, 44 * (len(table_rows) + 1))))
-    st.caption('Suggested prices are for reference. To record a pricing decision, '
-               'use Price an Item and follow the standard submission workflow.')
+                 height=min(460, max(160, 37 * (len(table_rows) + 1))))
+    st.caption('Reference only. To record a decision, use Price an Item.')
     if on_navigate and st.button('Price an Item', key='gw_learn_start_pricing'):
         on_navigate('item_search')

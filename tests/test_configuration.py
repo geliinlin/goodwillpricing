@@ -130,11 +130,11 @@ class ConfigurationWriteTests(unittest.TestCase):
 
     def test_stale_snapshot_blocks_update(self):
         row = {'Brand_Id': 3, 'Brand_Name': 'Generic', 'Brand_Description': '',
-               'Brand_Is_Active': 1}
+               'Brand_Is_Active': 1, 'Item_Type_Id': 1}
         self.cur.fetchone.side_effect = [{'acquired': 1}, row, {'released': 1}]
         with self.assertRaisesRegex(service.ConfigurationError, 'changed since'):
             service.update_master_data(ADMIN, 'brands', 3,
-                                       {'Brand_Name': 'New Brand', 'Brand_Description': ''},
+                                       {'Brand_Name': 'New Brand', 'Brand_Description': '', 'Item_Type_Id': 1},
                                        'a' * 64, connection_factory=self.factory)
         self.assertFalse(self._calls('UPDATE BRAND SET'))
 

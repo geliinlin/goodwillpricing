@@ -112,3 +112,19 @@ header[data-testid="stHeader"],
 .stApp button:focus-visible, .stApp input:focus-visible, .stApp textarea:focus-visible {
   outline: 2px solid var(--gw-accent); outline-offset: 2px;
 }
+
+/* GW_SAVE_RULES_20261130: all unchanged Save/Create primary actions look disabled. */
+.stApp button[kind="primary"]:disabled {
+  background: #94A3B8 !important;
+  background-color: #94A3B8 !important;
+  border-color: #94A3B8 !important;
+  color: #FFFFFF !important;
+  opacity: 1 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+.stApp button[kind="primary"]:disabled:hover {
+  background: #94A3B8 !important;
+  background-color: #94A3B8 !important;
+  border-color: #94A3B8 !important;
+}

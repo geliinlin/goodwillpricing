@@ -18,7 +18,8 @@ from guidelines import snapshot_token
 ADMIN = {"user_id": 7, "user_type": "Administrator", "full_name": "Morgan Lee"}
 STAFF = {"user_id": 8, "user_type": "Store Staff", "branch_id": 1}
 LOOKUPS = {
-    "Category_Id": {1: "Clothing"}, "Brand_Id": {2: "Levi's"},
+    "Category_Id": {1: "Clothing"}, "Category_Item_Type": {1: 4},
+    "Brand_Id": {2: "Levi's"}, "Brand_Item_Type": {2: 4},
     "Condition_Id": {3: "Good"}, "Item_Type_Id": {4: "Jeans"},
 }
 ROW = {
@@ -85,6 +86,7 @@ class GuidelinePageTests(unittest.TestCase):
         self.assertEqual(self.ui.reruns, 0)  # data-frame selection already reran the page
         grid, options = self.ui.grid_events[0]
         self.assertEqual(options['selection_mode'], 'single-row')
+        # CSS shields native header sorting while row selection still works.
         self.assertEqual(options['on_select'], 'rerun')
         self.assertEqual(grid.data.columns.tolist(),
                          ['No.', 'Item Type', 'Category', 'Brand Tier', 'Condition', 'Suggested Price'])
@@ -137,6 +139,10 @@ class GuidelinePageTests(unittest.TestCase):
     def test_new_guideline_form_saves_selected_ids_and_price(self):
         self.ui.session_state['gw_guideline_editor'] = 'new'
         self.ui.inputs['gw_form_new_0_price'] = '8.99'
+        self.ui.selects.update({'gw_form_new_0_Item_Type_Id':4,
+                                'gw_form_new_0_Category_Id_4':1,
+                                'gw_form_new_0_Brand_Id_4':2,
+                                'gw_form_new_0_Condition_Id':3})
         self.ui.buttons['Save Guideline'] = True
         with patch.object(page, 'save_guideline', return_value=9) as save:
             page._editor(ADMIN, self.lookups, self.rows)
@@ -153,6 +159,10 @@ class GuidelinePageTests(unittest.TestCase):
     def test_duplicate_save_displays_existing_guideline_id_in_right_editor(self):
         self.ui.session_state['gw_guideline_editor'] = 'new'
         self.ui.inputs['gw_form_new_0_price'] = '12.99'
+        self.ui.selects.update({'gw_form_new_0_Item_Type_Id':4,
+                                'gw_form_new_0_Category_Id_4':1,
+                                'gw_form_new_0_Brand_Id_4':2,
+                                'gw_form_new_0_Condition_Id':3})
         self.ui.buttons['Save Guideline'] = True
         message = ('Guideline #337 already exists (Active) with identical attributes '
                    'and Suggested Price ($12.99). No new guideline was created.')
@@ -187,13 +197,23 @@ class GuidelinePageTests(unittest.TestCase):
         self.assertEqual(self.ui.session_state['gw_guideline_snapshot'], ROW)
         self.assertTrue(self.ui.reruns)
 
-    def test_status_button_deactivates_existing_guideline(self):
+    def test_status_change_is_staged_until_save(self):
         self.ui.session_state['gw_guideline_editor'] = 8
-        self.ui.buttons['gw_toggle_8'] = True
-        with patch.object(page, 'set_guideline_active') as status:
+        self.ui.selects['gw_form_8_0_status'] = 'Inactive'
+        with patch.object(page, 'set_guideline_active') as immediate, \
+             patch.object(page, 'save_guideline') as save:
             page._editor(ADMIN, self.lookups, self.rows)
-        status.assert_called_once_with(ADMIN, 8, False, snapshot_token(ROW))
-        self.assertTrue(self.ui.reruns)
+        immediate.assert_not_called()
+        save.assert_not_called()
+        self.assertIn('Unsaved change', ''.join(self.ui.styles))
+
+        self.ui.buttons['Save Guideline'] = True
+        with patch.object(page, 'set_guideline_active') as immediate, \
+             patch.object(page, 'save_guideline', return_value=8) as save:
+            page._editor(ADMIN, self.lookups, self.rows)
+        immediate.assert_not_called()
+        self.assertEqual(save.call_args.args[3], False)
+        self.assertEqual(save.call_args.kwargs['guideline_id'], 8)
 
     def test_missing_lookup_blocks_creation_before_form(self):
         self.ui.session_state['gw_guideline_editor'] = 'new'

@@ -44,6 +44,8 @@ RESULT_KEY = 'module3_match_result'
 RECEIPT_KEY = 'module3_receipt'
 SEARCH_ERROR_KEY = 'module3_search_error'
 P = 'module3_'
+TYPE_VERSION_KEY = f'{P}type_change_version'
+LAST_TYPE_KEY = f'{P}last_item_type'
 TZ = ZoneInfo('America/Detroit')
 
 
@@ -70,30 +72,70 @@ def _logout() -> None:
     st.rerun()
 
 
-def _type_changed() -> None:
-    st.session_state.pop(f'{P}Category_Id', None)
+def _reset_type_dependents() -> None:
+    """Invalidate all dependent widget identities, not just their values.
+
+    Streamlit can retain a selectbox value across reruns when the same key is
+    reused. A new versioned key guarantees the next Category, Brand Tier and
+    Condition widgets display the native empty `Choose an option` state.
+    """
+    for field in ('Category_Id', 'Brand_Id', 'Condition_Id'):
+        prefix = f'{P}{field}'
+        for key in list(st.session_state):
+            if key == prefix or key.startswith(f'{prefix}_type_v'):
+                st.session_state.pop(key, None)
+    st.session_state[TYPE_VERSION_KEY] = int(st.session_state.get(TYPE_VERSION_KEY, 0)) + 1
     _clear_search()
+
+
+def _type_changed() -> None:
+    """React before the next render when the user changes Item Type."""
+    st.session_state[LAST_TYPE_KEY] = st.session_state.get(f'{P}Item_Type_Id')
+    _reset_type_dependents()
 
 
 def _select(field: str, label: str, options: dict[str, dict[int, str]],
             item_type_id: int | None = None) -> int | None:
     dictionary = options[field]
-    if field == 'Category_Id':
-        parents = options.get('Category_Item_Type', {})
+    if field in ('Category_Id', 'Brand_Id'):
+        parent_key = 'Category_Item_Type' if field == 'Category_Id' else 'Brand_Item_Type'
+        parents = options.get(parent_key, {})
         dictionary = {key: value for key, value in dictionary.items()
                       if item_type_id is not None and parents.get(key) == item_type_id}
-    widget_key = f'{P}{field}'
+
+    # Every item-type change creates three new widget identities. In addition,
+    # compare rendered values so a programmatic change or restored session is
+    # handled even if Streamlit does not invoke the on_change callback.
+    if field == 'Item_Type_Id':
+        widget_key = f'{P}{field}'
+    else:
+        generation = int(st.session_state.get(TYPE_VERSION_KEY, 0))
+        widget_key = f'{P}{field}' if generation == 0 else f'{P}{field}_type_v{generation}'
+
     current_id = st.session_state.get(widget_key)
     if current_id is not None and current_id not in dictionary:
         st.session_state.pop(widget_key, None)
-    return st.selectbox(
+
+    value = st.selectbox(
         label,
-        options=[None, *dictionary],
-        format_func=lambda val: 'Select...' if val is None else dictionary[val],
+        options=list(dictionary),
+        index=None,
+        placeholder='Choose an option',
+        format_func=dictionary.__getitem__,
         key=widget_key,
-        disabled=field == 'Category_Id' and item_type_id is None,
+        disabled=field in ('Category_Id', 'Brand_Id') and item_type_id is None,
         on_change=_type_changed if field == 'Item_Type_Id' else _clear_search,
     )
+    if field == 'Item_Type_Id':
+        sentinel = object()
+        previous = st.session_state.get(LAST_TYPE_KEY, sentinel)
+        if previous is sentinel:
+            st.session_state[LAST_TYPE_KEY] = value
+        elif previous != value:
+            _reset_type_dependents()
+            st.session_state[LAST_TYPE_KEY] = value
+    # Fail closed if a stale selection is no longer part of this Item Type.
+    return value if value in dictionary else None
 
 
 def _header(employee: dict, show_header: bool, on_logout=None) -> None:
@@ -198,7 +240,7 @@ def _search_guidelines(
         'suggested_price': str(match.suggested_price),
     }
     st.session_state[f'{P}final_price'] = f'${match.suggested_price:.2f}'
-    st.session_state[f'{P}reason_choice'] = 'Select a reason...'
+    st.session_state.pop(f'{P}reason_choice', None)
     st.session_state.pop(f'{P}reason_other', None)
 
 
@@ -233,10 +275,8 @@ def _item_form(employee: dict, lookups: dict[str, dict[int, str]], user_id: int)
                     item_type_id = _select('Item_Type_Id', 'Item Type', lookups)
                 with b:
                     category_id = _select('Category_Id', 'Category', lookups, item_type_id)
-                brand_id = _select('Brand_Id', 'Brand Tier', lookups)
-                st.caption('No-label, Generic, Name brand or Designer')
+                brand_id = _select('Brand_Id', 'Brand Tier', lookups, item_type_id)
                 condition_id = _select('Condition_Id', 'Condition', lookups)
-                st.caption('Assess wear, damage and overall quality before pricing.')
                 selected = (item_type_id, category_id, brand_id, condition_id)
                 draft = st.session_state.get(DRAFT_KEY)
                 if draft and (
@@ -324,11 +364,12 @@ def _item_form(employee: dict, lookups: dict[str, dict[int, str]], user_id: int)
 
                 st.markdown('<div class="gw-field-label">Reason for Override</div>', unsafe_allow_html=True)
                 choices = [
-                    'Select a reason...', 'Missing Button', 'Visible Wear',
+                    'Missing Button', 'Visible Wear',
                     'Minor Damage', 'Stains / Discoloration', 'Other',
                 ]
                 choice = st.selectbox(
-                    'Reason for Override', choices, label_visibility='collapsed',
+                    'Reason for Override', choices, index=None,
+                    placeholder='Choose an option', label_visibility='collapsed',
                     key=f'{P}reason_choice' if valid_draft else f'{P}reason_disabled',
                     disabled=not valid_draft or delta is None or delta == 0,
                 )
@@ -339,7 +380,7 @@ def _item_form(employee: dict, lookups: dict[str, dict[int, str]], user_id: int)
                             'Describe the override', max_chars=255,
                             key=f'{P}reason_other',
                         )
-                    elif choice != 'Select a reason...':
+                    elif choice is not None:
                         reason = choice
                 st.markdown(
                     '<div class="gw-reason-note">'
@@ -510,8 +551,8 @@ def render_item_search_page(*, show_header: bool = True, on_logout=None) -> None
         try:
             exists = submitted_tag_exists(tag)
         except Exception:
-            st.warning(f'Save status for {tag} is pending. Check again before retrying.')
-            if st.button('Check save status', key=f'{P}check_pending'):
+            st.warning(f'width="content" for {tag} is pending. Check again before retrying.')
+            if st.button('Check width="content"', key=f'{P}check_pending'):
                 st.rerun()
             return
         if exists:

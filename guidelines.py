@@ -112,13 +112,13 @@ def load_catalog(user):
         lookups = {}
         for table, id_field, name_field, _ in LOOKUPS:
             # Identifiers come only from the fixed LOOKUPS allowlist.
-            extra = ', Item_Type_Id' if table == 'CATEGORY' else ''
+            extra = ', Item_Type_Id' if table in ('CATEGORY', 'BRAND') else ''
             cursor.execute(f"SELECT {id_field}, {name_field}{extra} FROM {table} ORDER BY {name_field}")
             lookup_rows = cursor.fetchall()
             lookups[id_field] = {row[id_field]: row[name_field] for row in lookup_rows}
-            if table == 'CATEGORY':
-                lookups['Category_Item_Type'] = {
-                    row['Category_Id']: row.get('Item_Type_Id') for row in lookup_rows
+            if table in ('CATEGORY', 'BRAND'):
+                lookups[f'{table.title()}_Item_Type'] = {
+                    row[id_field]: row.get('Item_Type_Id') for row in lookup_rows
                 }
         cursor.execute("""
             SELECT g.*, c.Category_Name, b.Brand_Name, ic.Condition_Name,
@@ -126,7 +126,7 @@ def load_catalog(user):
                    CONCAT(u.User_First_Name, ' ', u.User_Last_Name) AS Admin_Name
             FROM PRICING_GUIDELINE g
             JOIN CATEGORY c ON c.Category_Id = g.Category_Id
-            JOIN BRAND b ON b.Brand_Id = g.Brand_Id
+            JOIN BRAND b ON b.Brand_Id = g.Brand_Id AND b.Item_Type_Id = g.Item_Type_Id
             JOIN ITEM_CONDITION ic ON ic.Condition_Id = g.Condition_Id
             JOIN ITEM_TYPE it ON it.Item_Type_Id = g.Item_Type_Id
             JOIN USER_ACCOUNT u ON u.User_Id = g.Admin_Id
@@ -145,8 +145,8 @@ def _validate_attributes(cursor, attributes):
             "CATEGORY": "Category_Is_Active", "BRAND": "Brand_Is_Active",
             "ITEM_CONDITION": "Condition_Is_Active", "ITEM_TYPE": "Item_Type_Is_Active",
         }[table]
-        parent_check = ' AND Item_Type_Id = %s' if table == 'CATEGORY' else ''
-        params = (value, attributes.get('Item_Type_Id')) if table == 'CATEGORY' else (value,)
+        parent_check = ' AND Item_Type_Id = %s' if table in ('CATEGORY', 'BRAND') else ''
+        params = (value, attributes.get('Item_Type_Id')) if table in ('CATEGORY', 'BRAND') else (value,)
         cursor.execute(f"SELECT {id_field} FROM {table} WHERE {id_field} = %s "
                        f"AND {active_field} = 1{parent_check} LOCK IN SHARE MODE", params)
         if cursor.fetchone() is None:

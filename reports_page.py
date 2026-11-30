@@ -438,6 +438,11 @@ def show_admin_reports(user: Mapping) -> None:
               '<div class="gw-report-panel-sub">Compare staff volume, average price, and overrides</div>')
         showing_all = bool(st.session_state.get('gw_reports_show_all_staff', False))
         _staff_table(report['staff'], showing_all, report['staff_limit'])
+        if any(str(row.get('branch_name', '')).startswith('Not recorded')
+               for row in report['staff']):
+            st.caption('Some historical pricing decisions have no saved branch snapshot. '
+                       'Their original store cannot be verified from the available data. '
+                       'New decisions record the branch at submission.')
         _html(f'<div class="gw-report-table-foot">Showing '
               f'{len(report["staff"]) if showing_all else min(5, len(report["staff"])):,} '
               f'of {len(report["staff"]):,} staff and branch combinations · Ranked by items priced'

@@ -41,7 +41,7 @@ class UserPageTests(unittest.TestCase):
         self.ui.session_state['gw_users_search'] = 'missing account'
         page._directory(ADMIN, dict(users=ROWS, branches=BRANCHES, can_grant_access=True))
         self.assertNotIn('gw_users_selected_id', self.ui.session_state)
-        self.assertFalse(any(label == 'Save account status' for label, _ in self.ui.button_calls))
+        self.assertFalse(any(label == 'Save status' for label, _ in self.ui.button_calls))
 
     def test_grid_selection_is_reset_when_account_positions_change(self):
         directory = dict(users=ROWS, branches=BRANCHES, can_grant_access=True)

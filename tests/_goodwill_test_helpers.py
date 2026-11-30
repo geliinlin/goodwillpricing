@@ -23,7 +23,7 @@ def ensure_streamlit_importable():
         "error", "warning", "info", "success", "caption", "markdown", "html",
         "rerun", "button", "container", "columns", "text_input", "selectbox",
         "download_button", "write", "subheader", "checkbox", "form", "form_submit_button",
-        "multiselect", "dataframe", "expander", "date_input", "radio", "code",
+        "multiselect", "dataframe", "expander", "date_input", "radio", "code", "segmented_control",
     ):
         setattr(st, name, Mock())
     sys.modules["streamlit"] = st
@@ -104,7 +104,7 @@ class FakeStreamlit:
     def selectbox(self, label, options, *args, **kwargs):
         key = kwargs.get("key")
         index = kwargs.get("index", 0)
-        default = options[index] if options else None
+        default = options[index] if options and index is not None else None
         return self.selects.get(key, self.session_state.get(key, default))
 
     def expander(self, *args, **kwargs):
@@ -120,6 +120,10 @@ class FakeStreamlit:
 
     def code(self, value, *args, **kwargs):
         self.markdowns.append(str(value))
+
+    def segmented_control(self, label, options, *args, **kwargs):
+        key = kwargs.get('key', label)
+        return self.selects.get(key, self.session_state.get(key, kwargs.get('default')))
 
     def checkbox(self, label, *args, **kwargs):
         key = kwargs.get("key", label)

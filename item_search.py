@@ -25,7 +25,7 @@ ACTIVE_GUIDELINE_SQL = """
     FROM PRICING_GUIDELINE g
     JOIN ITEM_TYPE t ON t.Item_Type_Id = g.Item_Type_Id
     JOIN CATEGORY c ON c.Category_Id = g.Category_Id AND c.Item_Type_Id = g.Item_Type_Id
-    JOIN BRAND br ON br.Brand_Id = g.Brand_Id
+    JOIN BRAND br ON br.Brand_Id = g.Brand_Id AND br.Item_Type_Id = g.Item_Type_Id
     JOIN ITEM_CONDITION co ON co.Condition_Id = g.Condition_Id
     WHERE g.Item_Type_Id = %s AND g.Category_Id = %s
       AND g.Brand_Id = %s AND g.Condition_Id = %s
@@ -74,15 +74,15 @@ def get_lookup_options(
                     "BRAND": "Brand_Is_Active",
                     "ITEM_CONDITION": "Condition_Is_Active",
                 }[table]
-                extra = ', `Item_Type_Id` AS parent_type' if table == 'CATEGORY' else ''
+                extra = ', `Item_Type_Id` AS parent_type' if table in ('CATEGORY', 'BRAND') else ''
                 cursor.execute(
                     f"SELECT `{id_col}` AS id, `{name_col}` AS name{extra} "
                     f"FROM `{table}` WHERE `{active_col}`=1 ORDER BY `{name_col}`, `{id_col}`"
                 )
                 rows = cursor.fetchall()
                 options[key] = {int(row['id']): str(row['name']) for row in rows}
-                if table == 'CATEGORY':
-                    options['Category_Item_Type'] = {
+                if table in ('CATEGORY', 'BRAND'):
+                    options[f'{table.title()}_Item_Type'] = {
                         int(row['id']): int(row['parent_type'])
                         for row in rows if row.get('parent_type') is not None
                     }

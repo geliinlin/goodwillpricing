@@ -157,6 +157,8 @@ def _create_form(user: dict, branches: list[dict], on_navigate, users: list[dict
                     last_name=last, username=username, email=email)
                 submitted = st.button('Create User', type='primary',
                     disabled=(not safe_to_save or
+                              not all(str(value).strip() for value in
+                                      (first, last, username, email)) or
                               (role == ROLE_STAFF and branch_id is None)))
             if submitted and safe_to_save:
                 try:
@@ -239,10 +241,18 @@ def _edit_profile_panel(actor: dict, account: dict, branches: list[dict], users:
         safe_to_save = _show_duplicate_status(matches,
             key_prefix=f'gw_users_duplicate_edit_{uid}', first_name=first,
             last_name=last, username=username, email=email)
+        profile_changed = (
+            any(str(current or '').strip() != str(original.get(field) or '').strip()
+                for field, current in (
+                    ('User_First_Name', first), ('User_Last_Name', last),
+                    ('User_Username', username), ('User_Email', email)))
+            or (account['User_Type'] == ROLE_STAFF
+                and branch_id != original.get('Branch_Id'))
+        )
         save, cancel = st.columns([1.4, 1])
         with save:
             submitted = st.button('Save Profile Changes', type='primary',
-                disabled=(not safe_to_save or
+                disabled=(not profile_changed or not safe_to_save or
                           (account['User_Type'] == ROLE_STAFF and branch_id is None)),
                 key=f'gw_users_edit_save_{uid}', width='stretch')
         with cancel:
@@ -252,7 +262,7 @@ def _edit_profile_panel(actor: dict, account: dict, branches: list[dict], users:
             st.session_state.pop('gw_users_edit_profile_id', None)
             st.session_state.pop('gw_users_edit_profile_original', None)
             st.rerun()
-        if submitted and safe_to_save:
+        if submitted and safe_to_save and profile_changed:
             try:
                 outcome = update_user_profile(actor, uid, first_name=first,
                     last_name=last, username=username, email=email,
@@ -285,14 +295,23 @@ def _directory(user: dict, directory: dict):
                      width='stretch'):
             st.session_state['gw_users_mode'] = 'add'
             st.rerun()
-    active_users = sum(bool(r['User_Is_Active']) for r in users)
-    managers = sum(bool(r['Can_Manage_Users_Config']) for r in users)
-    cols = st.columns(3, gap='medium')
-    for col, number, desc in zip(cols,
-            [len(users), active_users, managers],
-            ['Users in your scope', 'Active accounts', 'Users + Configuration access']):
-        with col:
-            _html(f'<div class="gw-users-metric"><strong>{number}</strong><span>{_safe(desc)}</span></div>')
+    # All counts are computed from the complete directory, before filters.
+    # Keep the two user roles distinct from the separate access permission.
+    metrics = [
+        (len(users), 'Users in your scope'),
+        (sum(bool(r['User_Is_Active']) for r in users), 'Active accounts'),
+        (sum(r.get('User_Type') == ROLE_STAFF for r in users), 'Store Staff'),
+        (sum(r.get('User_Type') == ROLE_ADMIN for r in users), 'Administrators'),
+        (sum(bool(r.get('Can_Manage_Users_Config')) for r in users),
+         'Users + Configuration access'),
+    ]
+    _html('<div class="gw-users-metrics-grid" aria-label="User account summary">'
+          + ''.join(
+              f'<div class="gw-users-metric"><strong>{count}</strong>'
+              f'<span>{_safe(label)}</span></div>'
+              for count, label in metrics
+          )
+          + '</div>')
     term_col, role_col, status_col = st.columns([2, 1, 1], gap='small')
     with term_col:
         term = st.text_input('Search users', placeholder='Name, username, or email',
@@ -370,9 +389,32 @@ def _directory(user: dict, directory: dict):
                 st.info('You can update your own basic profile (name, username and email). '
                         'Account status, role and management permissions cannot be changed here.')
                 return
-            active = st.checkbox('Active account', value=bool(selected['User_Is_Active']),
-                                 key=f"gw_users_active_{selected['User_Id']}")
-            if st.button('Save account status', key=f"gw_users_save_status_{selected['User_Id']}"):
+            original_active = bool(selected['User_Is_Active'])
+            original_label = 'Active' if original_active else 'Inactive'
+            # GW_SAVE_RULES_20261130: render Save consistently; enable only on change.
+            # Nothing is written until Save status is clicked.
+            with st.container(key='gw_users_status_actions'):
+                status_col, save_col = st.columns(
+                    [1.65, 1.15], gap='medium', vertical_alignment='bottom')
+                with status_col:
+                    pending_label = st.segmented_control(
+                        'Account status', options=['Active', 'Inactive'],
+                        default=original_label, selection_mode='single',
+                        key=f"gw_users_status_{selected['User_Id']}_{int(original_active)}",
+                    )
+                active = pending_label == 'Active'
+                valid_status = pending_label in ('Active', 'Inactive')
+                status_changed = valid_status and active != original_active
+                with save_col:
+                    save_status = st.button(
+                        'Save status',
+                        key=f"gw_users_save_status_{selected['User_Id']}",
+                        type='primary', width='content',
+                        disabled=not status_changed,
+                    )
+                if not valid_status:
+                    st.warning('Choose Active or Inactive before saving.')
+            if save_status and status_changed:
                 try:
                     set_account_active(user, int(selected['User_Id']), active)
                 except Exception as exc:
@@ -384,8 +426,10 @@ def _directory(user: dict, directory: dict):
                 permission = st.checkbox('Users + Configuration access',
                     value=bool(selected['Can_Manage_Users_Config']),
                     key=f"gw_users_perm_{selected['User_Id']}")
-                if st.button('Save management access',
-                        key=f"gw_users_save_perm_{selected['User_Id']}"):
+                permission_changed = (permission != bool(selected['Can_Manage_Users_Config']))
+                if st.button('Save management access', type='primary',
+                        disabled=not permission_changed,
+                        key=f"gw_users_save_perm_{selected['User_Id']}") and permission_changed:
                     try:
                         set_management_access(user, int(selected['User_Id']), permission)
                     except Exception as exc:

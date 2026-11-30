@@ -13,3 +13,11 @@
  .gw-config-title{font-size:27px;}
  [class*="st-key-gw_config_directory_"], [class*="st-key-gw_config_editor_"]{padding:12px;}
 }
+
+/* Remove the default bulk-clear X from master-data dropdown filters. */
+[class*="st-key-gw_config_"] :is([data-testid="stMultiSelectClearIcon"],
+    [data-testid="stSelectboxClearIcon"], [aria-label="Clear all"],
+    [aria-label="Clear all selections"]),
+[class*="st-key-gw_config_"] [data-baseweb="select"] [aria-label="Clear"] {
+  display: none !important;
+}

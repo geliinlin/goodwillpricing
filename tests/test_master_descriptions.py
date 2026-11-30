@@ -40,14 +40,14 @@ class AdminDescriptionTests(unittest.TestCase):
         conn = MagicMock()
         conn.cursor.return_value = cur
         old = {'Brand_Id': 3, 'Brand_Name': 'Generic',
-               'Brand_Description': 'Old meaning', 'Brand_Is_Active': 1}
-        cur.fetchone.side_effect = [{'acquired': 1}, old, {'released': 1}]
+               'Brand_Description': 'Old meaning', 'Brand_Is_Active': 1, 'Item_Type_Id': 1}
+        cur.fetchone.side_effect = [{'acquired': 1}, old, {'Item_Type_Id': 1}, {'released': 1}]
         cur.fetchall.return_value = []
         actor = {'user_id': 7, 'user_type': 'Administrator',
                  'can_manage_users_config': True}
         with patch.object(config, '_read_actor', return_value='Administrator'):
             config.update_master_data(actor, 'brands', 3,
-                {'Brand_Name': 'Generic', 'Brand_Description': 'Updated meaning'},
+                {'Brand_Name': 'Generic', 'Brand_Description': 'Updated meaning', 'Item_Type_Id': 1},
                 config.snapshot_for_row('brands', old),
                 connection_factory=lambda: conn)
         stmts = [call.args[0] for call in cur.execute.call_args_list]
@@ -58,9 +58,9 @@ class AdminDescriptionTests(unittest.TestCase):
 
     def test_description_limit_and_optional_blank(self):
         spec = config.SPECS['brands']
-        self.assertEqual(config._validated(spec, {'Brand_Name': 'A'})['Brand_Description'], '')
+        self.assertEqual(config._validated(spec, {'Brand_Name': 'A', 'Item_Type_Id': 1})['Brand_Description'], '')
         with self.assertRaisesRegex(config.ConfigurationError, 'at most 255'):
-            config._validated(spec, {'Brand_Name': 'A', 'Brand_Description': 'a'*256})
+            config._validated(spec, {'Brand_Name': 'A', 'Brand_Description': 'a'*256, 'Item_Type_Id': 1})
 
     def test_branch_duplicate_check_does_not_depend_on_description(self):
         spec = config.SPECS['branches']

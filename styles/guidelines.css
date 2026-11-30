@@ -176,3 +176,60 @@
     padding: 3px 7px; font-size: 11px;
   }
 }
+
+/* Hide Streamlit's redundant right-side clear-all X in the Guidelines
+   dropdown filters. Selected-value chips remain individually removable. */
+.st-key-gw_guideline_table :is([data-testid="stMultiSelect"], [data-testid="stSelectbox"])
+  :is([data-testid="stMultiSelectClearIcon"],
+      [data-testid="stSelectboxClearIcon"],
+      [aria-label="Clear all"], [aria-label="Clear all selections"]),
+.st-key-gw_guideline_table [data-baseweb="select"] [aria-label="Clear"] {
+  display: none !important;
+}
+
+/* Canonical sort is the numbered controls ABOVE the grid. Glide DataGrid
+   has no supported disable-sort flag; shield only its header clicks while
+   keeping body row selection interactive. Re-check after Streamlit upgrades. */
+.st-key-gw_guideline_table [data-testid="stDataFrame"] { position: relative; }
+.st-key-gw_guideline_table [data-testid="stDataFrame"]::after {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 39px;
+    z-index: 10; pointer-events: auto; cursor: default; background: transparent;
+}
+.gw-guideline-status-dirty {
+    display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center;
+    background: #fff8ed; border: 1px solid #efc58d; border-radius: 8px;
+    color: #95600d; padding: 10px 12px; margin: 8px 0 12px; font-size: 12px;
+}
+.gw-guideline-status-dirty small {flex-basis:100%;font-size:11px;font-weight:700;}
+
+/* Guideline editor actions: Save on the left, Cancel immediately to the right.
+   Both buttons share the same compact height and border radius. */
+.st-key-gw_guideline_editor_actions button {
+  box-sizing: border-box !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  border-radius: 8px !important;
+  padding: 8px 12px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+.st-key-gw_guideline_editor_actions button[kind="primary"] {
+  background: var(--gw-brand) !important;
+  border: 1px solid var(--gw-brand) !important;
+  color: #fff !important;
+}
+.st-key-gw_guideline_editor_actions button[kind="primary"]:not(:disabled):hover {
+  background: var(--gw-brand-hover) !important;
+  border-color: var(--gw-brand-hover) !important;
+}
+.st-key-gw_guideline_editor_actions button[kind="secondary"] {
+  background: #fff !important;
+  color: var(--gw-brand) !important;
+  border: 1px solid var(--gw-border) !important;
+}
+.st-key-gw_guideline_editor_actions button[kind="primary"]:disabled {
+  opacity: 0.52 !important;
+}

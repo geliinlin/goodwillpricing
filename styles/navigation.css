@@ -72,21 +72,91 @@
   }
 }
 
+/* Shift only the brand group down to line up with the navigation tabs.
+   Leave tab positions, account details, and header height unchanged. */
+.st-key-gw_dashboard_nav .st-key-gw_brand_home {
+    transform: translateY(8px);
+}
+/* Match the Login brand geometry as a single clickable unit.
+   Login: 45px logo, 13px gap, 23px wordmark, 9px subtitle.
+   Both lines use the logo as their positioning reference, so Streamlit's
+   vertical widget spacing cannot shift the subtitle independently. */
 .st-key-gw_brand_home button {
-    border: none !important; box-shadow:none !important;
-    padding: 0 0 0 56px !important; height: 47px !important;
-    font-size: 23px !important; font-weight: 780 !important;
-    color: var(--gw-brand) !important; background: transparent !important;
-    position: relative; text-transform: lowercase;
+    position: relative !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-height: 45px !important;
+    height: 45px !important;
+    padding: 0 0 0 58px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: var(--gw-brand) !important;
+    text-align: left !important;
+    text-transform: lowercase;
 }
 .st-key-gw_brand_home button::before {
-    content: 'g'; position:absolute; left:0; top:0;
-    width:45px; height:45px; display:flex; justify-content:center;
-    align-items:center; color:white; background:var(--gw-brand);
-    border-radius:11px; font-size:30px; font-weight:700;
+    content: 'g';
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 45px;
+    height: 45px;
+    border-radius: 11px;
+    background: var(--gw-brand);
+    color: #fff;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
 }
-.gw-nav-brand-subtitle { color:var(--gw-muted); font-size:9px; text-transform:uppercase;
-    margin:-11px 0 0 57px; letter-spacing:.015em; }
+/* Keep the clickable Goodwill label and align it to the Login headline. */
+.st-key-gw_brand_home button [data-testid="stMarkdownContainer"],
+.st-key-gw_brand_home button p {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+.st-key-gw_brand_home button p {
+    position: relative;
+    top: 1px;
+    color: var(--gw-brand) !important;
+    font-size: 23px !important;
+    font-weight: 750 !important;
+    line-height: 1.1 !important;
+}
+/* Give the subtitle a clear gap under the wordmark. */
+.st-key-gw_brand_home button::after {
+    content: 'PRICING DECISION SUPPORT SYSTEM';
+    position: absolute;
+    top: 34px;
+    left: 58px;
+    color: var(--gw-muted);
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: .3px;
+    line-height: 1.1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+}
+/* The existing subtitle element stays in the Python code for semantics but
+   is hidden visually because the clickable brand now draws both lines. */
+.gw-nav-brand-subtitle {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+}
 .st-key-gw_dashboard_nav button[kind="tertiary"] {
     color:var(--gw-muted); font-weight:600; border:0;
 }
@@ -141,3 +211,4 @@
     .st-key-gw_nav_history
   ) button { white-space: nowrap !important; font-size: 12px !important; }
 }
+

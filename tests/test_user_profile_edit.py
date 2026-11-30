@@ -249,7 +249,7 @@ class ProfilePageTests(unittest.TestCase):
         self.render([my_account])
         labels = [label for label, _ in self.ui.button_calls]
         self.assertIn('Edit User Profile', labels)
-        self.assertNotIn('Save account status', labels)
+        self.assertNotIn('Save status', labels)
         self.assertNotIn('Save management access', labels)
         self.assertNotIn('Send Password Reset Email', labels)
 

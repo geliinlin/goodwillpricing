@@ -21,26 +21,49 @@
 .st-key-gw_action_admin_2,
 .st-key-gw_action_admin_3,
 .st-key-gw_action_admin_4,
+.st-key-gw_action_staff_guidelines,
 .st-key-gw_action_staff_history,
 .st-key-gw_action_staff_reprint,
 .st-key-gw_action_staff_users {
     background:var(--gw-surface); border-radius:12px; border:1px solid var(--gw-border);
     padding:19px 21px 16px; min-height:192px;
 }
-.gw-pricing-hero { background:var(--gw-accent-soft); border:1px solid var(--gw-accent-border);
-    padding:26px 28px; border-radius:12px; }
-.gw-hero-title {font-size:23px; font-weight:750; color:var(--gw-brand); margin-bottom:5px;}
-.gw-hero-desc {font-size:14px; color:var(--gw-muted); line-height:1.55;}
-.gw-steps {display:flex;align-items:center;gap:2px; padding-top:17px;padding-bottom:10px;}
+.gw-pricing-hero { background:transparent; border:0; padding:0; border-radius:0; }
+.gw-hero-title {font-size:17px; font-weight:750; color:var(--gw-brand); margin-bottom:3px;}
+.gw-hero-desc {font-size:12px; color:var(--gw-muted); line-height:1.35;}
+.gw-steps {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 0;
+}
 .gw-step {flex:1; position:relative; text-align:center; min-width:0;}
-.gw-step::before {content:""; border-top:2px solid var(--gw-border);
-    position:absolute; left:-50%;top:14px;width:100%; z-index:0;}
-.gw-step:first-child::before {display:none;}
-.gw-step-dot {position:relative;z-index:1;display:inline-flex;width:30px;height:30px;
-    border-radius:50%;background:var(--gw-surface);color:var(--gw-muted);border:1px solid var(--gw-border);
-    justify-content:center;align-items:center;font-size:13px;font-weight:700;}
+/* The reference layout uses independent circles rather than connecting lines. */
+.gw-step::before { display: none; }
+.gw-step-dot {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--gw-surface);
+    color: var(--gw-brand);
+    border: 1px solid var(--gw-border);
+    justify-content: center;
+    align-items: center;
+    font-size: 18px;
+    font-weight: 600;
+}
 .gw-step:first-child .gw-step-dot {background:var(--gw-accent);color:var(--gw-surface);border-color:var(--gw-accent);}
-.gw-step-label {font-size:11px;color:var(--gw-muted);margin:9px auto 0; max-width:125px;}
+.gw-step-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gw-muted);
+    margin: 6px auto 0;
+    max-width: none;
+    line-height: 1.3;
+}
 .gw-activity { background:var(--gw-surface); border:1px solid var(--gw-border); border-radius:12px;
     overflow:hidden; margin-top:4px; }
 .gw-activity-row { display:grid; grid-template-columns: minmax(170px, 2fr) minmax(110px,1fr)
@@ -62,5 +85,56 @@
   .gw-activity-row {grid-template-columns:1.7fr 1fr 1fr;gap:7px;}
   .gw-activity-row > :nth-child(2) {display:none;}
   .gw-page-title {font-size:27px;}
-  .gw-step-label {font-size:9px;}
+  .gw-step-dot { width: 34px; height: 34px; font-size: 15px; }
+  .gw-step-label { font-size: 12px; }
+}
+
+/* All three Staff Quick Access cards use one consistent card layout.
+   In particular Browse Guidelines must not look like an unstyled block. */
+:is(.st-key-gw_action_staff_guidelines, .st-key-gw_action_staff_history,
+    .st-key-gw_action_staff_reprint) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 190px;
+  background: var(--gw-surface);
+  border: 1px solid var(--gw-border);
+  border-radius: 12px;
+}
+:is(.st-key-gw_action_staff_guidelines, .st-key-gw_action_staff_history,
+    .st-key-gw_action_staff_reprint) [data-testid="stButton"] {
+  margin-top: auto;
+}
+:is(.st-key-gw_action_staff_guidelines, .st-key-gw_action_staff_history,
+    .st-key-gw_action_staff_reprint) .gw-action-desc {
+  min-height: 44px;
+}
+
+/* Employee primary action is one unified card; no unused strip on the right. */
+/* Employee dashboard: reference proportion—four large steps + one pill CTA. */
+.st-key-gw_staff_hero {
+    box-sizing: border-box;
+    width: 100%;
+    background: var(--gw-accent-soft);
+    border: 1px solid var(--gw-accent-border);
+    border-radius: 16px;
+    padding: 16px 20px;
+    margin-bottom: 6px;
+}
+.st-key-gw_staff_start button {
+    min-height: 52px !important;
+    border-radius: 999px !important;
+    padding: 10px 18px !important;
+    font-size: 17px !important;
+    font-weight: 500 !important;
+    white-space: nowrap;
+}
+@media (max-width: 850px) {
+    .st-key-gw_staff_hero { padding: 14px 12px; }
+    .st-key-gw_staff_start button {
+        min-height: 48px !important;
+        font-size: 16px !important;
+        padding: 8px 10px !important;
+        white-space: normal;
+    }
 }

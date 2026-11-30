@@ -45,3 +45,61 @@
   margin:12px 0 16px; padding:14px 16px;
   background:var(--gw-surface-muted); border:1px solid var(--gw-border); border-radius:10px;
 }
+
+/* Status controls and primary Save action: shared layout and button appearance. */
+.st-key-gw_users_status_actions button[kind="primary"] {
+  background: var(--gw-brand) !important;
+  border: 1px solid var(--gw-brand) !important;
+  color: #fff !important;
+  border-radius: 8px !important;
+  min-height: 36px !important;
+  width: auto !important;
+  max-width: 100% !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  white-space: nowrap !important;
+}
+.st-key-gw_users_status_actions button[kind="primary"]:not(:disabled):hover {
+  background: var(--gw-brand-hover) !important;
+  border-color: var(--gw-brand-hover) !important;
+}
+
+/* Five User Management summary metrics: equal cards, responsive wrapping. */
+.gw-users-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+.gw-users-metrics-grid > .gw-users-metric {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 5px;
+    min-width: 0;
+    min-height: 104px;
+    margin: 0;
+    padding: 16px 18px;
+}
+.gw-users-metrics-grid .gw-users-metric strong {
+    font-size: 28px;
+    line-height: 1.12;
+}
+.gw-users-metrics-grid .gw-users-metric span {
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 1300px) {
+    .gw-users-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+    .gw-users-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .gw-users-metrics-grid > .gw-users-metric { min-height: 92px; padding: 14px 16px; }
+}
+@media (max-width: 480px) {
+    .gw-users-metrics-grid { grid-template-columns: minmax(0, 1fr); }
+}

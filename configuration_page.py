@@ -39,7 +39,7 @@ def _editing_fields(spec, row: dict, prefix: str, item_types: list[dict] | None 
     values = {spec.name: st.text_input('Name', value=str(row.get(spec.name) or ''),
                                       max_chars=100 if spec.kind == 'branches' else 50,
                                       key=f'{prefix}_name')}
-    if spec.kind == 'categories':
+    if spec.kind in ('categories', 'brands'):
         parent_rows = item_types or []
         candidates = [r for r in parent_rows if r.get('Item_Type_Is_Active')]
         current = row.get('Item_Type_Id')
@@ -49,9 +49,12 @@ def _editing_fields(spec, row: dict, prefix: str, item_types: list[dict] | None 
         display = {r['Item_Type_Id']: r['Item_Type_Name'] for r in candidates}
         if not ids:
             raise ConfigurationError('No active Item Types exist. Create one first.')
+        # New categories/brand tiers begin with the native empty placeholder.
+        # None is not a real option, so Streamlit will not draw a clear-X.
         values['Item_Type_Id'] = st.selectbox(
-            'Item Type', ids, index=ids.index(current) if current in ids else 0,
-            format_func=display.get, key=f'{prefix}_item_type')
+            'Item Type', ids, index=ids.index(current) if current in ids else None,
+            placeholder='Choose an option', format_func=display.__getitem__,
+            key=f'{prefix}_item_type')
     if spec.kind == 'branches':
         values.update({
             'Branch_Street': st.text_input('Street address', value=str(row.get('Branch_Street') or ''),
@@ -82,7 +85,7 @@ def _show_section(user: dict, kind: str) -> None:
         return
 
     parent_rows = []
-    if kind == 'categories':
+    if kind in ('categories', 'brands'):
         try:
             parent_rows = load_master_data(user, 'item_types')
         except Exception as exc:
@@ -97,18 +100,18 @@ def _show_section(user: dict, kind: str) -> None:
     )
     st.caption('Master data controls available choices in pricing and account management. '
                'Old IDs and historical references are never deleted.')
-    if kind == 'categories':
+    if kind in ('categories', 'brands'):
         search, type_filter, status = st.columns([1.8, 1.25, .85])
     else:
         search, status = st.columns([2.3, 1])
     chosen_type = None
-    if kind == 'categories':
+    if kind in ('categories', 'brands'):
         with type_filter:
             ids = [r['Item_Type_Id'] for r in parent_rows]
             names = {r['Item_Type_Id']: r['Item_Type_Name'] for r in parent_rows}
             chosen_type = st.selectbox('Item Type', [None, *ids],
                                        format_func=lambda k: 'All Item Types' if k is None else names.get(k, str(k)),
-                                       key='gw_config_category_type_filter')
+                                       key=f'gw_config_{kind}_type_filter')
     with search:
         query = st.text_input('Search', key=f'gw_config_find_{kind}',
                               placeholder=f'Search {spec.label.lower()} by name or ID')
@@ -126,7 +129,7 @@ def _show_section(user: dict, kind: str) -> None:
                                     'branches': 'Branch_Description'}[kind], '')).casefold() or
                 needle == str(r[spec.key])) and
                (chosen == 'All' or bool(r[spec.active]) == (chosen == 'Active')) and
-               (kind != 'categories' or chosen_type is None or r['Item_Type_Id'] == chosen_type)]
+               (kind not in ('categories', 'brands') or chosen_type is None or r['Item_Type_Id'] == chosen_type)]
 
     left, right = st.columns([1.85, 1], gap='large')
     with left:
@@ -135,7 +138,7 @@ def _show_section(user: dict, kind: str) -> None:
                 records = []
                 for row in visible:
                     entry = {'No.': row[spec.key], 'Name': row[spec.name]}
-                    if kind == 'categories':
+                    if kind in ('categories', 'brands'):
                         entry['Item Type'] = row.get('Item_Type_Name', '')
                     description_col = {
                         'item_types': 'Item_Type_Description',
@@ -158,7 +161,13 @@ def _show_section(user: dict, kind: str) -> None:
                 frame = pd.DataFrame(records)
                 # A new selection key prevents stale row indices being applied
                 # to a different result after filters change.
-                fingerprint = sha256(','.join(str(r[spec.key]) for r in visible).encode()).hexdigest()[:12]
+                # Reset the grid when Add is clicked so even the previously
+                # selected row can be clicked again to switch into Edit mode.
+                grid_epoch = st.session_state.get(f'gw_config_grid_epoch_{kind}', 0)
+                fingerprint = sha256(
+                    f"{grid_epoch}:".encode() +
+                    ','.join(str(r[spec.key]) for r in visible).encode()
+                ).hexdigest()[:12]
                 selection = st.dataframe(frame, width='stretch', hide_index=True,
                                          on_select='rerun', selection_mode='single-row',
                                          key=f'gw_config_grid_{kind}_{fingerprint}', height=360)
@@ -176,6 +185,14 @@ def _show_section(user: dict, kind: str) -> None:
             if st.button(f'+ Add {SINGULAR[kind]}', key=f'gw_config_add_{kind}',
                          width='stretch'):
                 st.session_state[f'gw_config_add_mode_{kind}'] = True
+                st.session_state[f'gw_config_grid_epoch_{kind}'] = (
+                    st.session_state.get(f'gw_config_grid_epoch_{kind}', 0) + 1
+                )
+                st.rerun()
+            # Row selection wins over Add mode, even if another item was
+            # being created. This transition does not write to the database.
+            if selected_id is not None:
+                st.session_state[f'gw_config_add_mode_{kind}'] = False
             add_mode = bool(st.session_state.get(f'gw_config_add_mode_{kind}', False))
             selected = next((r for r in rows if r[spec.key] == selected_id), None)
             if not add_mode and selected is None:
@@ -188,11 +205,33 @@ def _show_section(user: dict, kind: str) -> None:
             if not add_mode:
                 st.caption(f'ID #{row[spec.key]} · {"Active" if row[spec.active] else "Inactive"}. '
                            'Changing a name may also change how historical records are labeled.')
-            with st.form(key=f'{prefix}_form'):
+            # GW_SAVE_RULES_20261130: live widgets enable Save as soon as
+            # actual field changes occur. st.form would buffer edits and leave
+            # an initially-disabled submit button permanently disabled.
+            with st.container(key=f'{prefix}_editor_fields'):
                 fields = _editing_fields(spec, row, prefix, parent_rows)
-                submit = st.form_submit_button('Create' if add_mode else 'Save Changes',
-                                               type='primary', width='stretch')
-            if submit:
+                editable_keys = [spec.name, *spec.detail]
+                if kind in ('categories', 'brands'):
+                    editable_keys.append('Item_Type_Id')
+                fields_changed = add_mode or any(
+                    str(fields.get(key) if fields.get(key) is not None else '').strip()
+                    != str(row.get(key) if row.get(key) is not None else '').strip()
+                    for key in editable_keys
+                )
+                fields_ready = bool(str(fields.get(spec.name) or '').strip())
+                if kind in ('categories', 'brands'):
+                    fields_ready = fields_ready and fields.get('Item_Type_Id') is not None
+                if kind == 'branches':
+                    fields_ready = fields_ready and all(
+                        str(fields.get(key) or '').strip() for key in
+                        ('Branch_Street', 'Branch_City', 'Branch_State', 'Branch_Zip')
+                    )
+                submit_disabled = not fields_ready or not fields_changed
+                submit = st.button('Create' if add_mode else 'Save Changes',
+                                   type='primary', width='stretch',
+                                   disabled=submit_disabled,
+                                   key=f'{prefix}_save')
+            if submit and not submit_disabled:
                 try:
                     if add_mode:
                         new_id = create_master_data(user, kind, fields)

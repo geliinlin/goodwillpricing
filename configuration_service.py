@@ -81,7 +81,7 @@ def _validated(spec: MasterSpec, payload: dict) -> dict:
     if not isinstance(payload, dict):
         raise ConfigurationError('Enter valid master-data details.')
     out = {spec.name: _clean(payload.get(spec.name), 'Name', 100 if spec.kind == 'branches' else 50)}
-    if spec.kind == 'categories':
+    if spec.kind in ('categories', 'brands'):
         out['Item_Type_Id'] = _id(payload.get('Item_Type_Id'))
     if spec.kind == 'branches':
         out.update({
@@ -102,7 +102,7 @@ def _validated(spec: MasterSpec, payload: dict) -> dict:
 
 
 def _snapshot(spec: MasterSpec, row: dict) -> str:
-    fields = (spec.key, spec.name, spec.active, *spec.detail, *(("Item_Type_Id",) if spec.kind == 'categories' else ()))
+    fields = (spec.key, spec.name, spec.active, *spec.detail, *(("Item_Type_Id",) if spec.kind in ('categories', 'brands') else ()))
     content = json.dumps([str(row.get(field, '')) for field in fields], ensure_ascii=False)
     return sha256(content.encode('utf-8')).hexdigest()
 
@@ -117,7 +117,7 @@ def _connection(factory):
 
 
 def _base_row(cur, spec: MasterSpec, entity_id: int, lock=False):
-    columns = ', '.join((spec.key, spec.name, spec.active, *spec.detail, *(("Item_Type_Id",) if spec.kind == 'categories' else ())))
+    columns = ', '.join((spec.key, spec.name, spec.active, *spec.detail, *(("Item_Type_Id",) if spec.kind in ('categories', 'brands') else ())))
     suffix = ' FOR UPDATE' if lock else ''
     cur.execute(f'SELECT {columns} FROM {spec.table} WHERE {spec.key}=%s LIMIT 1{suffix}', (entity_id,))
     return cur.fetchone()
@@ -125,14 +125,14 @@ def _base_row(cur, spec: MasterSpec, entity_id: int, lock=False):
 
 def _duplicates(cur, spec: MasterSpec, fields: dict, exclude_id=None):
     # Read every name; canonicalization also catches internal whitespace and case.
-    select_cols = ', '.join([spec.key, spec.name] + list(spec.detail) + (['Item_Type_Id'] if spec.kind == 'categories' else []))
+    select_cols = ', '.join([spec.key, spec.name] + list(spec.detail) + (['Item_Type_Id'] if spec.kind in ('categories', 'brands') else []))
     cur.execute(f'SELECT {select_cols} FROM {spec.table} FOR UPDATE')
     name = _norm(fields[spec.name])
     for row in cur.fetchall():
         if row[spec.key] == exclude_id:
             continue
         if (_norm(row[spec.name]) == name
-                and (spec.kind != 'categories' or row['Item_Type_Id'] == fields['Item_Type_Id'])):
+                and (spec.kind not in ('categories', 'brands') or row['Item_Type_Id'] == fields['Item_Type_Id'])):
             raise ConfigurationError(
                 f'{spec.label} entry #{row[spec.key]} already uses this name. Review the existing entry.')
         if spec.kind == 'branches' and all(
@@ -147,7 +147,7 @@ def _require_active_type(cur, item_type_id: int) -> None:
                    WHERE Item_Type_Id=%s AND Item_Type_Is_Active=1 LOCK IN SHARE MODE''',
                 (item_type_id,))
     if cur.fetchone() is None:
-        raise ConfigurationError('Select an active Item Type for this Category.')
+        raise ConfigurationError('Select an active Item Type for this Category or Brand Tier.')
 
 
 def _ensure_category_unreferenced(cur, category_id: int) -> None:
@@ -155,6 +155,16 @@ def _ensure_category_unreferenced(cur, category_id: int) -> None:
         cur.execute(f'SELECT COUNT(*) AS n FROM {table} WHERE Category_Id=%s', (category_id,))
         if (cur.fetchone() or {}).get('n', 0) > 0:
             raise ConfigurationError('Cannot change Item Type for a Category used by existing Items or Guidelines.')
+
+
+def _ensure_brand_unreferenced(cur, brand_id: int) -> None:
+    for table in ('PRICING_GUIDELINE', 'ITEM'):
+        cur.execute(f'SELECT COUNT(*) AS n FROM {table} WHERE Brand_Id=%s', (brand_id,))
+        if (cur.fetchone() or {}).get('n', 0) > 0:
+            raise ConfigurationError(
+                'Cannot change Item Type for a Brand Tier used by existing Items or Guidelines. '
+                'Create a new tier under the correct Item Type instead.'
+            )
 
 
 def _audit(cur, actor_id: int, spec: MasterSpec, entity_id: int,
@@ -219,8 +229,8 @@ def load_master_data(actor: dict, kind: str, *, connection_factory: Callable | N
                 (SELECT COUNT(*) FROM ITEM i WHERE i.{spec.key}=t.{spec.key}) AS item_count,
                 0 AS staff_count'''
         join_type = (' LEFT JOIN ITEM_TYPE it ON it.Item_Type_Id=t.Item_Type_Id'
-                     if spec.kind == 'categories' else '')
-        type_label = ', it.Item_Type_Name' if spec.kind == 'categories' else ''
+                     if spec.kind in ('categories', 'brands') else '')
+        type_label = ', it.Item_Type_Name' if spec.kind in ('categories', 'brands') else ''
         if spec.kind == 'item_types':
             dependent += ''', (SELECT COUNT(*) FROM CATEGORY c
                              WHERE c.Item_Type_Id=t.Item_Type_Id) AS category_count'''
@@ -238,7 +248,7 @@ def create_master_data(actor: dict, kind: str, payload: dict, *, connection_fact
     fields = _validated(spec, payload)
 
     def task(cur):
-        if spec.kind == 'categories':
+        if spec.kind in ('categories', 'brands'):
             _require_active_type(cur, fields['Item_Type_Id'])
         _duplicates(cur, spec, fields)
         cur.execute(f'SELECT COALESCE(MAX({spec.key}), 0) + 1 AS next_id FROM {spec.table}')
@@ -273,10 +283,13 @@ def update_master_data(actor: dict, kind: str, entity_id: int, payload: dict,
             raise ConfigurationError('Entry no longer exists.')
         if _snapshot(spec, prior) != expected_snapshot:
             raise ConfigurationError('Entry changed since you opened it. Reload before saving.')
-        if spec.kind == 'categories':
+        if spec.kind in ('categories', 'brands'):
             _require_active_type(cur, fields['Item_Type_Id'])
             if int(prior['Item_Type_Id']) != fields['Item_Type_Id']:
-                _ensure_category_unreferenced(cur, entity_id)
+                if spec.kind == 'categories':
+                    _ensure_category_unreferenced(cur, entity_id)
+                else:
+                    _ensure_brand_unreferenced(cur, entity_id)
         _duplicates(cur, spec, fields, exclude_id=entity_id)
         if any(str(prior.get(k) or '') != str(v or '') for k, v in fields.items()):
             sets = ', '.join(f'{key}=%s' for key in fields)
@@ -308,7 +321,7 @@ def set_master_active(actor: dict, kind: str, entity_id: int, active: bool,
             raise ConfigurationError('Entry changed since you opened it. Reload before saving.')
         if bool(prior[spec.active]) == active:
             return
-        if active and spec.kind == 'categories':
+        if active and spec.kind in ('categories', 'brands'):
             _require_active_type(cur, prior['Item_Type_Id'])
         if not active:
             if spec.kind == 'branches':

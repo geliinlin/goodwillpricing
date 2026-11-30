@@ -13,7 +13,7 @@ LOOKUPS = {
     "Item_Type_Id": {1: "Used"},
     "Category_Id": {2: "Clothing"},
     "Category_Item_Type": {2: 1},
-    "Brand_Id": {3: "Designer"},
+    "Brand_Id": {3: "Designer"}, "Brand_Item_Type": {3: 1},
     "Condition_Id": {4: "Good"},
 }
 
@@ -114,11 +114,36 @@ class ItemSearchPageTests(unittest.TestCase):
         options = dict(LOOKUPS, Category_Id={2: "Shirts", 3: "Books"}, Category_Item_Type={2: 1, 3: 9})
         with patch.object(self.ui, "selectbox", wraps=self.ui.selectbox) as select:
             self.assertIsNone(page._select("Category_Id", "Category", options))
-            self.assertEqual(select.call_args.kwargs["options"], [None])
+            self.assertEqual(select.call_args.kwargs["options"], [])
+            self.assertIsNone(select.call_args.kwargs["index"])
+            self.assertEqual(select.call_args.kwargs["placeholder"], "Choose an option")
             self.assertTrue(select.call_args.kwargs["disabled"])
             self.ui.session_state["module3_Category_Id"] = 3
             self.assertIsNone(page._select("Category_Id", "Category", options, 1))
-            self.assertEqual(select.call_args.kwargs["options"], [None, 2])
+            self.assertEqual(select.call_args.kwargs["options"], [2])
+
+    def test_dependent_values_restricted_to_selected_type(self):
+        options = dict(LOOKUPS,
+            Item_Type_Id={1:'Clothing',2:'Books'},
+            Category_Id={2:'Jeans',5:'Novels'}, Category_Item_Type={2:1,5:2},
+            Brand_Id={3:'Designer',6:'Paperback'}, Brand_Item_Type={3:1,6:2},
+        )
+        self.ui.session_state['module3_Item_Type_Id'] = 1
+        self.assertEqual(page._select('Item_Type_Id','Item Type',options),1)
+        with patch.object(self.ui,'selectbox',wraps=self.ui.selectbox) as select:
+            self.assertIsNone(page._select('Category_Id','Category',options,1))
+            self.assertEqual(select.call_args.kwargs['options'],[2])
+            self.assertIsNone(page._select('Brand_Id','Brand Tier',options,1))
+            self.assertEqual(select.call_args.kwargs['options'],[3])
+        self.ui.session_state['module3_Item_Type_Id'] = 2
+        self.assertEqual(page._select('Item_Type_Id','Item Type',options),2)
+        with patch.object(self.ui,'selectbox',wraps=self.ui.selectbox) as select:
+            self.assertIsNone(page._select('Category_Id','Category',options,2))
+            self.assertEqual(select.call_args.kwargs['options'],[5])
+            self.assertIsNone(page._select('Brand_Id','Brand Tier',options,2))
+            self.assertEqual(select.call_args.kwargs['options'],[6])
+            self.assertIsNone(page._select('Condition_Id','Condition',options))
+            self.assertIsNone(select.call_args.kwargs['index'])
 
     def test_workflow_progress_is_present_on_both_screens(self):
         page._steps(complete=False)

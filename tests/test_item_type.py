@@ -74,9 +74,18 @@ class ItemTypePageTests(unittest.TestCase):
     def test_guideline_editor_does_not_consume_stale_new_type_id(self):
         self.ui.session_state.update({"gw_guideline_editor": "new", "gw_selected_item_type_id": 15})
         self.ui.inputs["gw_form_new_0_price"] = "24.99"
+        # New forms intentionally start blank; select a type explicitly.
+        self.ui.selects.update({
+            "gw_form_new_0_Item_Type_Id": 4,
+            "gw_form_new_0_Category_Id_4": 1,
+            "gw_form_new_0_Brand_Id_4": 2,
+            "gw_form_new_0_Condition_Id": 3,
+        })
         self.ui.buttons["Save Guideline"] = True
         lookups = deepcopy(LOOKUPS)
         lookups["Item_Type_Id"][15] = "Furniture"
+        lookups["Category_Item_Type"] = {1: 4}
+        lookups["Brand_Item_Type"] = {2: 4}
         with patch.object(page, 'save_guideline', return_value=26) as save:
             page._editor(ADMIN, lookups, [])
         self.assertEqual(save.call_args.args[1]['Item_Type_Id'], 4)

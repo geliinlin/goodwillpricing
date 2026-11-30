@@ -220,7 +220,7 @@ test('Guideline versions, stale drafts, history, reprint and active staff sessio
   async function accountStatus(active) {
     await admin.getByText('Active account', {exact:true}).click();
     assert.equal(await toggle.isChecked(),active);
-    await button(admin, 'Save account status').click();
+    await button(admin, 'Save status').click();
     await admin.locator('.gw-users-metric').filter({hasText:'Active accounts'}).locator('strong')
       .filter({hasText:active ? /^3$/ : /^2$/}).waitFor();
   }

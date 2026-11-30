@@ -225,8 +225,6 @@ def show_admin_dashboard(user: Mapping, on_navigate: Callable[[str], None]) -> N
     for i, (title, desc, sym, page) in enumerate(actions):
         with cols[i]:
             _action(title, desc, sym, page, f"admin_{i+1}", on_navigate)
-    _section("Recent Pricing Activity")
-    _activity(data["recent"], admin=True)
     _footer()
 
 
@@ -242,19 +240,19 @@ def show_staff_dashboard(user: Mapping, on_navigate: Callable[[str], None]) -> N
     _intro("Store Operations", f"Welcome back{', ' + first if first else ''}!",
            f"{branch} · Your pricing workspace")
     with st.container(key="gw_staff_hero"):
-        _html('<div class="gw-pricing-hero"><div class="gw-eyebrow">PRIMARY ACTION</div>'
-              '<div class="gw-hero-title">Start New Pricing</div>'
-              '<div class="gw-hero-desc">Enter item details, check the recommended price, '
-              'make the final decision, then generate a printable tag.</div>'
-              '<div class="gw-steps">' + ''.join(
-                  f'<div class="gw-step"><div class="gw-step-dot">{i}</div>'
-                  f'<div class="gw-step-label">{label}</div></div>'
-                  for i, label in enumerate(
-                      ["Item Details", "Recommendation", "Final Decision", "Print Tag"], start=1)
-              ) + '</div></div>')
-        if st.button("Start Pricing  →", key="gw_staff_start", type="primary",
-                     width="stretch"):
-            _go(on_navigate, "item_search")
+        # Compact pricing flow on the left, primary CTA on the right.
+        details, action = st.columns([4.6, 1], gap="large", vertical_alignment="center")
+        with details:
+            _html('<div class="gw-pricing-hero"><div class="gw-steps">' + ''.join(
+                      f'<div class="gw-step"><div class="gw-step-dot">{i}</div>'
+                      f'<div class="gw-step-label">{label}</div></div>'
+                      for i, label in enumerate(
+                          ["Item Details", "Recommendation", "Final Decision", "Print Tag"], start=1)
+                  ) + '</div></div>')
+        with action:
+            if st.button("Start Pricing  →", key="gw_staff_start", type="primary",
+                         width="stretch"):
+                _go(on_navigate, "item_search")
     _section("Your Activity")
     metrics = data["metrics"]
     cols = st.columns(3, gap="medium")
@@ -281,8 +279,6 @@ def show_staff_dashboard(user: Mapping, on_navigate: Callable[[str], None]) -> N
         with st.container(key="gw_action_staff_users"):
             _action("Manage Users", "Manage authorized accounts and branch assignments.",
                     "♙", "users", "staff_users", on_navigate)
-    _section("Recent Pricing Decisions")
-    _activity(data["recent"], admin=False)
     _footer()
 
 

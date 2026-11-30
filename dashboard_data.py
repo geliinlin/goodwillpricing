@@ -107,7 +107,7 @@ def get_admin_snapshot(user: Mapping[str, Any], factory=None) -> dict:
         ) or {}
         return {
             "metrics": metrics,
-            "recent": _recent_rows(conn, staff_id=None, limit=7),
+            "recent": [],  # Dashboard no longer displays recent activity; History retains it.
         }
 
 
@@ -132,7 +132,7 @@ def get_staff_snapshot(user: Mapping[str, Any], factory=None) -> dict:
         ) or {}
         return {
             "metrics": {k: int(v or 0) for k, v in metrics.items()},
-            "recent": _recent_rows(conn, staff_id=user_id, limit=5),
+            "recent": [],  # Dashboard no longer displays recent activity; History retains it.
         }
 
 
