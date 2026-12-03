@@ -1,9 +1,22 @@
-# Goodwill Pricing Management System
+# Goodwill Pricing Decision Support System
 
 A role-based pricing decision support system built with **Python, Streamlit, and MySQL**. Corporate administrators manage pricing guidelines and configuration; store staff locate matching guidelines, set final prices, and generate printable item tags. The repository also includes role-specific dashboards, pricing history and reporting, account administration, database migrations, and desktop packaging for macOS and Windows.
 
+Developed by Group 3 for BIS 698 – Information Systems Development Project at Central Michigan University.
+
 > **Source repository:** [geliinlin/goodwillpricing](https://github.com/geliinlin/goodwillpricing)  
 > **Desktop distribution:** Build separately on macOS (`.app`) and Windows (`.exe`). The source code and packaging scripts are shared, but operating-system-specific binaries are not interchangeable.
+
+## Main features
+
+| Administrator | Store Staff |
+| --- | --- |
+| Organization-wide dashboard and pricing history | Personal dashboard and pricing history |
+| Create, revise and deactivate pricing guidelines | Browse active pricing guidelines |
+| Manage accounts and master data (additional permission required) | Match item attributes to a suggested price |
+| Filter pricing reports and export PDF reports | Record final prices and override reasons; generate and reprint barcode tags |
+
+Pricing decisions retain their original guideline reference and pricing-time branch where recorded. Password recovery and account invitations require configured email delivery.
 
 ## Contents
 
@@ -30,13 +43,13 @@ Run commands from the directory containing `app.py`. Streamlit runs that file di
 | `goodwill/services/` | Authentication, account management, master data, guideline and pricing workflows. Writes and their transactions stay together here. |
 | `goodwill/data/` | Dashboard, history, receipt and report queries |
 | `goodwill/core/` | Database connections, SMTP delivery and the application resource root |
-| `styles/`, `.streamlit/` | Nine shared CSS files, Streamlit theme and configuration examples |
+| `styles/`, `.streamlit/` | Shared CSS files, Streamlit theme and configuration examples |
 | `migrations/` | Versioned MySQL/MariaDB SQL, including the read-only preflight |
 | `scripts/` | Command-line maintenance tools and focused offline test runners. Invoke as `python -m scripts.<module>`. |
 | `tests/`, `tests/e2e/` | Discoverable offline tests and separate disposable-database, browser and release checks |
 | `desktop_packager/` | Desktop launcher, native PyInstaller driver, team-profile utility and the two distributable templates |
-| `install_update.py`, `update_user_management_metrics.py` | Historical source patch tools. The category update checks paths and hashes and requires a matching project layout. |
-| `.desktop_build/` | Generated staging, PyInstaller cache and distribution output |
+| `.desktop_build/` | Local generated staging, PyInstaller cache and distribution output (not tracked) |
+| `documentation/` | Local academic project documentation and screenshots (not tracked; distributed separately) |
 
 ### Module moves
 
@@ -69,7 +82,7 @@ The following modules formerly lived beside `app.py`. Each keeps its filename in
 
 ### Recent search suggestions
 
-The text-search boxes in User Management, the five Configuration sections, Administrator / Staff Pricing History, Store Staff Guidelines and Attribute Descriptions include a compact **Recent** dropdown next to the search field. Confirm a typed query (Enter or leave the input) to add it to that field’s eight most recent searches. Choose a saved item to fill the existing search field, or select **Clear history** to empty only that field’s suggestions. The original page filters and database queries are unchanged.
+The search controls in User Management, the five master-data Configuration sections, Administrator / Staff Pricing History, Store Staff Guidelines and Attribute Descriptions combine text entry and recent suggestions in a single editable dropdown. Type a query and press Enter to apply it, or choose a recent query from the dropdown. Each field remembers up to eight confirmed searches. The **Clear recent searches** option clears that field's history without clearing its current filter.
 
 The Reprint Tag lookup has the same dropdown, but **only successfully found Tag IDs** are remembered. Search history is kept in the current Streamlit session, isolated by authenticated user and field, and cleared on logout/account switch. It is **not** stored in MySQL or retained across a new session. Login identifiers, passwords and account-recovery inputs do not use search history.
 
@@ -79,7 +92,7 @@ The Reprint Tag lookup has the same dropdown, but **only successfully found Tag 
 - Python **3.11 or later** (the packaging scripts use the standard-library `tomllib` module). Use a supported Python version compatible with the project's dependencies.
 - A Python virtual environment and the packages in `requirements.txt`.
 - PyInstaller for desktop builds (installed separately).
-- Access to the project's existing MySQL database. For the school MySQL server, connect the **CMU VPN** before testing a connection. Network, account, and TLS/CA-certificate requirements depend on the database server.
+- Access to an existing compatible MySQL database or permission to install a new one. The consolidated fresh-install script targets MySQL 8.0.16 or later; MySQL 8.0.44 was used for the local rebuild. For the school MySQL server, connect the **CMU VPN** before testing a connection. Network, account, and TLS/CA-certificate requirements depend on the database server.
 - MySQL Workbench or an equivalent client for authorized schema setup, backup, and migrations.
 
 ## Install and run the source application
@@ -137,11 +150,51 @@ database = "YOUR_GOODWILL_SCHEMA"
 base_url = "http://127.0.0.1:8501"
 ```
 
-This project also supports a complete set of `MYSQL_*` environment variables in cloud deployments. Do not combine partial cloud values with local secrets. `goodwill/core/database.py` chooses one complete configuration source.
+This project also supports a complete set of `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE` environment variables in cloud deployments. Configure `MYSQL_SSL_CA` with the trusted CA file as required; the available implementation defaults to `ca.pem` and enables certificate and identity verification for cloud connections. Do not combine partial cloud values with local secrets. `goodwill/core/database.py` chooses one complete configuration source.
 
 **Application credentials** (Store Staff or Administrator login) and **MySQL credentials** are different. Each teammate needs appropriately authorized database access to use the desktop app against a shared server.
 
 ## Database schema and migrations
+
+### Option A — New database (consolidated installation)
+
+Use `Goodwill_Pricing_Complete_Database.sql`, supplied with the project (intended location: `migrations/`). If it is not included in the public checkout, obtain the authorized copy from the project team. This fresh-install script combines the original Group 3 schema and sample data with the structural changes from migrations 001–010. It is not a backup of the live database.
+
+1. Connect to MySQL 8.0.16 or later using an authorized account. Create or select a **new empty schema**. For example, if you have permission:
+
+   ```sql
+   CREATE DATABASE goodwill_pricing_rebuild DEFAULT CHARACTER SET utf8mb4;
+   USE goodwill_pricing_rebuild;
+   ```
+
+2. Open the consolidated SQL file in MySQL Workbench. Review these two settings before executing it:
+
+   ```sql
+   SET @gw_bootstrap_admin_username = NULL;
+   SET @gw_enable_legacy_branch_backfill = 0;
+   ```
+
+   The first optionally grants Users and Configuration access to one trusted active sample administrator. Leave it `NULL` to grant nobody automatically. The second is an explicit opt-in for audited historical branch inference; leave it `0` unless the inference has been reviewed and authorized.
+3. Execute the entire SQL script on a dedicated connection with stop-on-error and delimiter support. The installer requires permissions for table and routine creation, routine execution and cleanup, and the necessary reads and writes. Confirm the `INSTALLATION COMPLETE` result and review the final checks.
+4. Point `.streamlit/secrets.toml` at the new schema. Original sample password hashes are not usable bcrypt credentials; reset only the authorized application accounts you intend to use.
+
+   ```bash
+   python -m scripts.check_database_connection
+   python -m scripts.reset_user_password
+   ```
+
+   The reset tool asks for the application username, a new password and confirmation of the selected schema. MySQL login credentials are separate from Goodwill application credentials.
+5. If no administrator has the additional management grant, an authorized maintainer can bootstrap one trusted administrator using the following local command (replace the placeholder):
+
+   ```bash
+   python -m scripts.manage_user_access --username YOUR_ADMIN_USERNAME --grant --bootstrap
+   ```
+
+   Do this only when no administrator already holds the grant. Follow the tool's confirmations.
+
+Do not run migrations 001–010 again on a successfully consolidated installation. The installer rejects a nonempty schema and is not an upgrade or repeatable data import. Because MySQL DDL commits implicitly, a failed installation may leave some tables behind; inspect the failure and use another new empty schema rather than deleting existing data. For an exact copy of an operational database, use an authorized database export and restore instead.
+
+### Option B — Existing database (incremental migrations)
 
 Start from the team's approved initial MySQL schema. **Before applying SQL changes, back up the entire target schema**, verify the selected schema in MySQL Workbench, and pause writes from running app instances. Some migrations contain DDL statements that commit implicitly.
 
@@ -223,6 +276,7 @@ Make a distributable ZIP preserving the macOS app bundle:
 ditto -c -k --keepParent \
   .desktop_build/dist/GoodwillPricing.app \
   "$HOME/Desktop/GoodwillPricing-mac.zip"
+unzip -t "$HOME/Desktop/GoodwillPricing-mac.zip"
 ```
 
 You can send this ZIP to Mac users through an authorized distribution channel. Recipients should extract the `.app` before launching. An unsigned/not-notarized app can trigger macOS security warnings; recipients should proceed only if they trust the source and their organization's policies permit it.
@@ -273,6 +327,7 @@ The build driver already passes `--clean` to PyInstaller and recreates its stage
 
 ```bash
 rm -rf .desktop_build/dist .desktop_build/pyinstaller_work
+# Stop here if cleanup failed; check for active app/build processes.
 python desktop_packager/build_portable.py --inspect-only
 python desktop_packager/build_portable.py
 ```
@@ -280,7 +335,9 @@ python desktop_packager/build_portable.py
 **Windows PowerShell:**
 
 ```powershell
-Remove-Item -Recurse -Force ".desktop_build\dist", ".desktop_build\pyinstaller_work" -ErrorAction SilentlyContinue
+foreach ($path in @(".desktop_build\dist", ".desktop_build\pyinstaller_work")) {
+    if (Test-Path $path) { Remove-Item -Recurse -Force $path -ErrorAction Stop }
+}
 python desktop_packager/build_portable.py --inspect-only
 python desktop_packager/build_portable.py
 ```
@@ -306,14 +363,16 @@ Per-machine desktop configuration locations:
 
 The setup wizard appears for first-time or invalid configuration. Existing valid settings are retained; rebuilding the app does **not** automatically overwrite them. The launcher also recognizes `--setup` / `--configure` when invoked with those arguments. If a database password or CA path changes, update the machine's local configuration securely and restart the app.
 
-No database server or records are included in the `.app` / `.exe`. The application still requires network access to the MySQL server. Email/password-recovery features may require separate SMTP settings; do not embed a personal email app password in a distributable binary.
+No database server or records are included in the `.app` / `.exe`. Recipients using the same shared database can see authorized shared records; changes on independent local databases are not synchronized. The application still requires network access to the MySQL server. Email/password-recovery features may require separate SMTP settings; do not embed a personal email app password in a distributable binary.
 
 ## Testing and troubleshooting
 
-Run the offline suite in an environment with the project requirements installed. Discovery includes the original standalone dashboard cases. The database and email tests use fixtures.
+Run the offline suite from the project root with the virtual environment activated. Install pytest if needed. Database and email unit tests use fixtures; passing them does not prove live MySQL or packaged-runtime compatibility.
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install pytest
+python -m pytest tests/ -q --tb=short
+# Optional focused checks:
 python -m scripts.run_item_search_tests
 python -m scripts.run_pricing_workflow_tests
 python -m compileall -q app.py goodwill scripts desktop_packager tests
@@ -322,9 +381,27 @@ python desktop_packager/build_portable.py --inspect-only
 
 The two `scripts.run_*` commands are subsets of discovery. For the isolated native macOS build check, also install PyInstaller and run `python tests/e2e/check_mac_build.py`. It creates a temporary build, compares the bundled application files and templates, checks for a synthetic credential canary, and records the signature verification result.
 
-For live validation, the harnesses under `tests/e2e/` create disposable fixtures. `python tests/e2e/run_mariadb.py` requires a working Docker daemon and the MariaDB test image. `python tests/e2e/run_browser.py` additionally requires Node, Playwright and a browser. The fixture migration list currently ends at 008. Workflows using Item Type–scoped Brands require 009 on the disposable schema. Keep integration evidence separate from offline unit results.
+For live validation, the harnesses under `tests/e2e/` create disposable fixtures. `python tests/e2e/run_mariadb.py` requires a working Docker daemon and the MariaDB test image. `python tests/e2e/run_browser.py` additionally requires Node, Playwright and a browser. Check the migration list in the current harness before running it. Workflows using Item Type–scoped Brands require migration 009 (or the equivalent consolidated schema) on the disposable database. Do not enable migration 010 merely to make tests pass. Keep integration evidence separate from offline unit results.
 
-On each target OS, launch the native build on a test machine, complete first-time setup with a disposable database, relaunch with the same settings, and exercise administrator edits, staff pricing, tag PDF/barcode, history, reprint and report export.
+Before a release, run focused live checks on an isolated database. On each target OS, perform a native smoke test: first-run setup, administrator and staff login to their dashboards, major page loading, one pricing submission and tag PDF, All Branches report and PDF export, logout and restart. Reuse existing functional evidence; repeat only affected scenarios after changes. A sign-in screen alone is not evidence of a successful packaged login.
+
+### MySQL report compatibility
+
+If Pricing Reports & Analytics returns MySQL error 1055 with `ONLY_FULL_GROUP_BY`, the connection may be healthy and the failure may be in the staff pricing activity aggregation in `goodwill/data/reports_data.py` (`get_report_snapshot`). The historical branch expression references `d.Decision_Branch_Id`. The documented correction includes that field in the relevant `GROUP BY`:
+
+```sql
+GROUP BY u.User_Id, u.User_First_Name, u.User_Last_Name,
+         u.User_Is_Active, d.Decision_Branch_Id,
+         b.Branch_Id, b.Branch_Name
+```
+
+Check that the running source contains this correction. Compare the server and session SQL modes in each environment:
+
+```sql
+SELECT VERSION(), DATABASE(), @@GLOBAL.sql_mode, @@SESSION.sql_mode;
+```
+
+Keep `ONLY_FULL_GROUP_BY` enabled. Validate All Branches, selected branches, legacy unknown branches, staff transfers and PDF export against the intended historical attribution. The error was reproduced on the local MySQL 8.0.44 rebuild; successful live validation after the correction has not been confirmed in the available execution record. The earlier native macOS sign-in limitation also requires separate verification.
 
 | Symptom | What to check |
 | --- | --- |
@@ -352,6 +429,6 @@ git commit -m "Update project documentation and packaging guide"
 git push origin main
 ```
 
-Do **not** commit `.venv/`, `.desktop_build/`, `test-results/`, `.streamlit/secrets.toml`, `.env`, database exports, private keys, or one-off backup scripts. Check `git diff --cached --name-status` and `git diff --cached --check` before committing. `.gitignore` helps for Git commands but does **not** prevent a manual upload of credentials through the GitHub website.
+Do **not** commit `.venv/`, `.desktop_build/`, `test-results/`, `documentation/`, actual `secrets.toml` files, `.env`, database exports, private keys, or one-off backup scripts. The academic Word document and screenshot evidence are distributed separately. Review any SQL seed files for account details and password hashes before publishing; use only authorized, sanitized sample data in a public repository. Ignore rules do not remove files already tracked or erase earlier commits. Check `git diff --cached --name-status` and `git diff --cached --check` before committing. `.gitignore` helps for Git commands but does **not** prevent a manual upload of credentials through the GitHub website.
 
 **Important:** The repository holds the source and build tools; GitHub does not automatically host a running Streamlit/MySQL application or build Windows binaries on a Mac. Back up your data independently and follow your institution's access-control requirements.
