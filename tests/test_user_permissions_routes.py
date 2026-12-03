@@ -5,8 +5,8 @@ import sys
 from unittest.mock import Mock, patch
 
 from _goodwill_test_helpers import FakeStreamlit
-import dashboard_router as router
-import dashboard_page as nav
+from goodwill.ui import dashboard_router as router
+from goodwill.ui import dashboard_page as nav
 
 ADMIN = {"user_id": 1, "user_type": "Administrator", "full_name": "Karen Whitfield"}
 STAFF = {"user_id": 2, "user_type": "Store Staff", "full_name": "Ashley Brennan"}
@@ -48,9 +48,9 @@ class PermissionRoutingTests(unittest.TestCase):
 
     def test_admin_without_flag_still_gets_guidelines_reports(self):
         self.fake.session_state.update(gw_page='guidelines', gw_nav_owner_id=1)
-        fake_module = types.ModuleType('guideline_page')
+        fake_module = types.ModuleType('goodwill.ui.guideline_page')
         fake_module.show_guideline_management = Mock()
-        with patch.dict(sys.modules, {'guideline_page': fake_module}):
+        with patch.dict(sys.modules, {'goodwill.ui.guideline_page': fake_module}):
             router.render_authenticated_app(ADMIN)
         fake_module.show_guideline_management.assert_called_once()
 

@@ -5,9 +5,9 @@ import os
 import unittest
 
 from _goodwill_test_helpers import ScriptedConnection
-import password_recovery as rec
-import email_delivery as mail
-import users_service as users
+from goodwill.services import password_recovery as rec
+from goodwill.core import email_delivery as mail
+from goodwill.services import users_service as users
 
 ROOT = Path(__file__).resolve().parents[1]
 ADMIN = {'user_id': 1, 'user_type': 'Administrator', 'can_manage_users_config': True}
@@ -148,7 +148,7 @@ class RecoveryTests(unittest.TestCase):
         send.assert_not_called()
 
     def test_session_metadata_marks_initial_password_and_version(self):
-        import auth
+        from goodwill.services import auth
         from datetime import datetime, timedelta, timezone
         row = {'User_Id':55,'User_First_Name':'Sam','User_Last_Name':'Sample',
             'User_Username':'sample','User_Is_Active':1,'User_Type':'Store Staff',
@@ -190,7 +190,7 @@ class RecoveryTests(unittest.TestCase):
     def test_migration_and_pages_wired_without_plaintext_display(self):
         migration=(ROOT/'migrations/002_account_email_recovery.sql').read_text()
         app=(ROOT/'app.py').read_text()
-        page=(ROOT/'users_page.py').read_text()
+        page=(ROOT/'goodwill/ui/users_page.py').read_text()
         for name in ('USER_PASSWORD_TOKEN','USER_PASSWORD_STATE','Token_Hash','Consumed_At'):
             self.assertIn(name,migration)
         self.assertIn("st.query_params.get('reset_token')",app)

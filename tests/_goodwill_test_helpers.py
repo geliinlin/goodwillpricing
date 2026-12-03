@@ -26,6 +26,7 @@ def ensure_streamlit_importable():
         "multiselect", "dataframe", "expander", "date_input", "radio", "code", "segmented_control",
     ):
         setattr(st, name, Mock())
+    st.popover = Mock(return_value=nullcontext())
     sys.modules["streamlit"] = st
 
 
@@ -106,6 +107,9 @@ class FakeStreamlit:
         index = kwargs.get("index", 0)
         default = options[index] if options and index is not None else None
         return self.selects.get(key, self.session_state.get(key, default))
+
+    def popover(self, *args, **kwargs):
+        return nullcontext()
 
     def expander(self, *args, **kwargs):
         return nullcontext()

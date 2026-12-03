@@ -6,7 +6,7 @@ from unittest.mock import patch, Mock
 from _goodwill_test_helpers import ensure_streamlit_importable, FakeStreamlit
 
 ensure_streamlit_importable()
-import dashboard_page as page
+from goodwill.ui import dashboard_page as page
 
 ADMIN = {"user_id": 1, "user_type": "Administrator", "full_name": "Karen Whitfield", "can_manage_users_config": True}
 STAFF = {"user_id": 2, "user_type": "Store Staff", "full_name": "Ashley Brennan", "branch_name": "Mount Pleasant"}
@@ -99,7 +99,7 @@ class DashboardPageTests(unittest.TestCase):
 
     def test_history_search_filters_loaded_rows(self):
         """Search is now SQL-side, not applied to the first 100 loaded rows."""
-        self.ui.inputs['gw_history_staff_search'] = 'MP26'
+        self.ui.selects['gw_history_staff_search'] = 'MP26'
         rows = [{'tag_number':'MP26-1001','description':'jacket','category':'Clothes'},
                 {'tag_number':'LA26-1002','description':'lamp','category':'Home'}]
         options = {'categories': [], 'branches': [], 'staff': []}

@@ -23,10 +23,10 @@ from mysql_fixture import mysql_fixture
 
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
-import dashboard_data
-import item_search
-import pricing_decision as pricing
-import reports_data
+from goodwill.data import dashboard_data
+from goodwill.services import item_search
+from goodwill.services import pricing_decision as pricing
+from goodwill.data import reports_data
 from scripts.check_release_schema import check_schema
 
 OUT = ROOT/'test-results/production-acceptance'

@@ -8,7 +8,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import mysql.connector
-import guidelines as mod
+from goodwill.services import guidelines as mod
 
 ADMIN = {"user_id": 7, "user_type": "Administrator"}
 STAFF = {"user_id": 2, "user_type": "Store Staff"}

@@ -7,7 +7,7 @@ from unittest.mock import patch, Mock
 from _goodwill_test_helpers import ensure_streamlit_importable, FakeStreamlit
 
 ensure_streamlit_importable()
-import dashboard_router as router
+from goodwill.ui import dashboard_router as router
 
 ADMIN = {"user_id": 1, "user_type": "Administrator", "full_name": "Karen Whitfield", "can_manage_users_config": True}
 STAFF = {"user_id": 2, "user_type": "Store Staff", "full_name": "Ashley Brennan"}
@@ -76,40 +76,40 @@ class DashboardRouterTests(unittest.TestCase):
 
     def test_guidelines_use_router_header_only(self):
         self.ui.session_state.update(gw_nav_owner_id=1, gw_page="guidelines")
-        fake_module = types.ModuleType("guideline_page")
+        fake_module = types.ModuleType("goodwill.ui.guideline_page")
         fake_module.show_guideline_management = Mock()
-        with patch.dict(sys.modules, {"guideline_page": fake_module}):
+        with patch.dict(sys.modules, {"goodwill.ui.guideline_page": fake_module}):
             router.render_authenticated_app(ADMIN)
         fake_module.show_guideline_management.assert_called_once_with(ADMIN, show_header=False)
 
     def test_pricing_uses_router_header_only(self):
         self.ui.session_state.update(gw_nav_owner_id=2, gw_page="item_search")
-        with patch("item_search_page.render_item_search_page") as show:
+        with patch("goodwill.ui.item_search_page.render_item_search_page") as show:
             router.render_authenticated_app(STAFF)
         self.assertFalse(show.call_args.kwargs["show_header"])
         self.assertTrue(callable(show.call_args.kwargs["on_logout"]))
 
     def test_reports_and_configuration_route_to_real_pages(self):
         self.ui.session_state.update(gw_nav_owner_id=1, gw_page="reports")
-        fake_module = types.ModuleType("reports_page")
+        fake_module = types.ModuleType("goodwill.ui.reports_page")
         fake_module.show_admin_reports = Mock()
-        with patch.dict(sys.modules, {"reports_page": fake_module}), \
+        with patch.dict(sys.modules, {"goodwill.ui.reports_page": fake_module}), \
              patch.object(router, "show_unavailable_page") as placeholder:
             router.render_authenticated_app(ADMIN)
         fake_module.show_admin_reports.assert_called_once_with(ADMIN)
         placeholder.assert_not_called()
         self.ui.session_state.update(gw_nav_owner_id=1, gw_page="configuration")
-        fake_config = types.ModuleType("configuration_page")
+        fake_config = types.ModuleType("goodwill.ui.configuration_page")
         fake_config.show_configuration = Mock()
-        with patch.dict(sys.modules, {"configuration_page": fake_config}), \
+        with patch.dict(sys.modules, {"goodwill.ui.configuration_page": fake_config}), \
              patch.object(router, "show_unavailable_page") as placeholder:
             router.render_authenticated_app(ADMIN)
         fake_config.show_configuration.assert_called_once_with(ADMIN)
         placeholder.assert_not_called()
-        fake_users = types.ModuleType("users_page")
+        fake_users = types.ModuleType("goodwill.ui.users_page")
         fake_users.show_user_management = Mock()
         self.ui.session_state.update(gw_nav_owner_id=1, gw_page="users")
-        with patch.dict(sys.modules, {"users_page": fake_users}):
+        with patch.dict(sys.modules, {"goodwill.ui.users_page": fake_users}):
             router.render_authenticated_app(ADMIN)
         fake_users.show_user_management.assert_called_once_with(ADMIN, router._navigate)
 

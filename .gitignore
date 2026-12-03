@@ -36,3 +36,6 @@ test-results/
 # Local backups and one-time patch scripts
 *.bak
 /move_guideline_header.py
+
+# Local project documentation
+/documentation/

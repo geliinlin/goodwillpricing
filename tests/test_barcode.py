@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 import importlib.util
 from unittest.mock import patch
-import pricing_decision as mod
+from goodwill.services import pricing_decision as mod
 
 RECEIPT = {
     "tag_number": "MP26-100012", "branch_id": 3,

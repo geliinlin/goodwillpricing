@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from _goodwill_test_helpers import ScriptedConnection
-import auth
+from goodwill.services import auth
 
 
 def sample_user(**changes):

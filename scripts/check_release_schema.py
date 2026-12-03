@@ -3,7 +3,7 @@ import sys
 
 import mysql.connector
 
-from database import get_connection
+from goodwill.core.database import get_connection
 
 
 def check_schema(conn):

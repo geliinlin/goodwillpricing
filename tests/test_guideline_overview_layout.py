@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class GuidelineOverviewLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = (ROOT / 'guideline_page.py').read_text(encoding='utf-8')
+        cls.source = (ROOT / 'goodwill/ui/guideline_page.py').read_text(encoding='utf-8')
         cls.css = (ROOT / 'styles/guidelines.css').read_text(encoding='utf-8')
 
     def test_page_compiles_and_listing_still_precedes_editor(self):

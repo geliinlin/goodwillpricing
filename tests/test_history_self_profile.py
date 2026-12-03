@@ -8,10 +8,10 @@ from unittest.mock import patch, Mock
 from _goodwill_test_helpers import ScriptedConnection, FakeStreamlit, ensure_streamlit_importable
 
 ensure_streamlit_importable()
-import dashboard_data as data
-import dashboard_page as dashboard
-import users_service as users
-import users_page as user_page
+from goodwill.data import dashboard_data as data
+from goodwill.ui import dashboard_page as dashboard
+from goodwill.services import users_service as users
+from goodwill.ui import users_page as user_page
 
 ADMIN = {'user_id': 1, 'user_type': 'Administrator', 'can_manage_users_config': True}
 STAFF = {'user_id': 5, 'user_type': 'Store Staff'}
@@ -117,7 +117,7 @@ class HistoryPageTests(unittest.TestCase):
                        branch_name="QA Store")
         with patch.object(dashboard, "st", ui), \
              patch.object(dashboard, "get_reprint_receipt", return_value=receipt) as lookup, \
-             patch("pricing_decision.printable_label_pdf", side_effect=ValueError("private")), \
+             patch("goodwill.services.pricing_decision.printable_label_pdf", side_effect=ValueError("private")), \
              self.assertLogs(dashboard.LOG, level="ERROR"):
             dashboard.show_reprint_tag(STAFF, Mock())
         lookup.assert_called_once_with(STAFF, tag)
@@ -132,7 +132,8 @@ class HistoryPageTests(unittest.TestCase):
             'gw_history_admin_category': 2,
             'gw_history_admin_branch': 3,
             'gw_history_admin_staff': 5,
-        }, inputs={'gw_history_admin_search':'MP26'})
+            'gw_history_admin_search': 'MP26',
+        })
         opts={'categories':[{'id':2,'name':'Clothing'}],
               'branches':[{'id':3,'name':'Mount Pleasant'}],
               'staff':[{'id':5,'first_name':'Ashley','last_name':'Brennan'}]}
@@ -165,7 +166,7 @@ class HistoryPageTests(unittest.TestCase):
         self.assertNotIn('Branch', seen_labels)
         self.assertNotIn('Staff', seen_labels)
         self.assertIn('Category', seen_labels)
-        self.assertEqual(ui.column_specs[0][0], [2,1,1])
+        self.assertEqual(ui.column_specs[0][0], [2.2, 1.05, 1.15, 1.35])
 
 
 class SelfProfileProtectionTests(unittest.TestCase):

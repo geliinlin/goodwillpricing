@@ -2,7 +2,7 @@
 import unittest
 from decimal import Decimal
 from _goodwill_test_helpers import ScriptedConnection
-import dashboard_data as data
+from goodwill.data import dashboard_data as data
 
 ADMIN = {"user_id": 1, "user_type": "Administrator"}
 STAFF = {"user_id": 5, "user_type": "Store Staff"}

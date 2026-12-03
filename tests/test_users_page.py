@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from _goodwill_test_helpers import FakeStreamlit
-import users_page as page
+from goodwill.ui import users_page as page
 
 ADMIN = {'user_id':1,'user_type':'Administrator','full_name':'Karen Whitfield',
          'can_manage_users_config':True}

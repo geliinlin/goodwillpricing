@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from _goodwill_test_helpers import FakeStreamlit, ScriptedConnection
-import users_page as page
-import users_service as svc
+from goodwill.ui import users_page as page
+from goodwill.services import users_service as svc
 
 ADMIN = {'user_id': 1, 'user_type': 'Administrator',
          'can_manage_users_config': True}
@@ -101,7 +101,7 @@ class BranchPageTests(unittest.TestCase):
         self.addCleanup(self.patcher.stop)
 
     def test_standalone_change_branch_removed(self):
-        import users_page
+        from goodwill.ui import users_page
 
         self.assertFalse(
             hasattr(users_page, "_change_branch_panel")

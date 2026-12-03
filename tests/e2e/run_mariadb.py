@@ -16,11 +16,11 @@ import mysql.connector
 from mariadb_fixture import fixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import auth
-import dashboard_data as dashboard
-from item_search import get_active_price_guideline, get_lookup_options
-from pricing_decision import PricingSaveError, PricingValidationError, save_pricing_decision
-from staff_guidelines_service import get_staff_attribute_descriptions, get_staff_guidelines
+from goodwill.services import auth
+from goodwill.data import dashboard_data as dashboard
+from goodwill.services.item_search import get_active_price_guideline, get_lookup_options
+from goodwill.services.pricing_decision import PricingSaveError, PricingValidationError, save_pricing_decision
+from goodwill.services.staff_guidelines_service import get_staff_attribute_descriptions, get_staff_guidelines
 
 
 class MariaDBWorkflow(unittest.TestCase):

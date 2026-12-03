@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 from _goodwill_test_helpers import ScriptedConnection, ensure_streamlit_importable
 
 ensure_streamlit_importable()
-import dashboard_router as router
-import staff_guidelines_page as page
-from staff_guidelines_service import get_staff_guidelines, filter_guidelines
-from dashboard_data import DashboardPermissionError
+from goodwill.ui import dashboard_router as router
+from goodwill.ui import staff_guidelines_page as page
+from goodwill.services.staff_guidelines_service import get_staff_guidelines, filter_guidelines
+from goodwill.data.dashboard_data import DashboardPermissionError
 
 STAFF = {'user_id': 9, 'user_type': 'Store Staff'}
 ADMIN = {'user_id': 1, 'user_type': 'Administrator'}
@@ -84,8 +84,8 @@ class StaffGuidelinePageTests(unittest.TestCase):
         with patch.object(page, 'get_staff_guidelines', return_value=[GUIDELINE]), \
              patch.object(page, 'st') as st:
             st.session_state = {}
-            st.columns.return_value = [nullcontext() for _ in range(4)]
-            st.selectbox.side_effect = lambda label, options, **kwargs: options[0]
+            st.columns.side_effect = lambda spec, **kwargs: [nullcontext() for _ in range(spec if isinstance(spec, int) else len(spec))]
+            st.selectbox.side_effect = lambda label, options, **kwargs: options[0] if options else None
             st.text_input.return_value = ''
             st.button.return_value = False
             page.show_staff_guidelines(STAFF)
@@ -108,11 +108,11 @@ class StaffGuidelinePageTests(unittest.TestCase):
         from _goodwill_test_helpers import FakeStreamlit
         fake_st = FakeStreamlit(session={'gw_nav_owner_id': 9,
                                          'gw_page': 'staff_guidelines'})
-        mod = types.ModuleType('staff_guidelines_page')
+        mod = types.ModuleType('goodwill.ui.staff_guidelines_page')
         mod.show_staff_guidelines = Mock()
         with patch.object(router, 'st', fake_st), \
              patch.object(router, 'render_nav_header'), \
-             patch.dict(sys.modules, {'staff_guidelines_page': mod}):
+             patch.dict(sys.modules, {'goodwill.ui.staff_guidelines_page': mod}):
             router.render_authenticated_app(STAFF)
         mod.show_staff_guidelines.assert_called_once()
         self.assertEqual(mod.show_staff_guidelines.call_args.args[0], STAFF)

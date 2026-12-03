@@ -4,8 +4,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from unittest.mock import Mock
 from _goodwill_test_helpers import ScriptedConnection
-from item_search import ACTIVE_GUIDELINE_SQL
-import pricing_decision as mod
+from goodwill.services.item_search import ACTIVE_GUIDELINE_SQL
+from goodwill.services import pricing_decision as mod
 
 
 def draft():

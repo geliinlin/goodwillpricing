@@ -3,10 +3,10 @@ from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
-import configuration_service as config
-import configuration_page as page
-import guidelines
-import item_search
+from goodwill.services import configuration_service as config
+from goodwill.ui import configuration_page as page
+from goodwill.services import guidelines
+from goodwill.services import item_search
 from _goodwill_test_helpers import ScriptedConnection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +62,7 @@ class ItemTypeCategoryChecks(unittest.TestCase):
              patch.object(page.st, 'text_area', return_value='', create=True):
             fields = page._editing_fields(spec, {}, 'test', types)
         self.assertEqual(fields['Item_Type_Id'], 4)
-        content = (ROOT / 'configuration_page.py').read_text()
+        content = (ROOT / 'goodwill/ui/configuration_page.py').read_text()
         self.assertIn("entry['Item Type']", content)
         self.assertIn("load_master_data(user, 'item_types')", content)
 
@@ -88,8 +88,8 @@ class ItemTypeCategoryChecks(unittest.TestCase):
         self.assertEqual(stmt.args[1], (2, 5))
 
     def test_mariadb_share_locks_are_supported(self):
-        self.assertNotIn('FOR SHARE', (ROOT/'guidelines.py').read_text())
-        self.assertNotIn('FOR SHARE', (ROOT/'configuration_service.py').read_text())
+        self.assertNotIn('FOR SHARE', (ROOT/'goodwill/services/guidelines.py').read_text())
+        self.assertNotIn('FOR SHARE', (ROOT/'goodwill/services/configuration_service.py').read_text())
 
     def test_migration_preserves_old_data_and_enforces_consistency(self):
         sql = (ROOT / 'migrations/004_category_item_type.sql').read_text()

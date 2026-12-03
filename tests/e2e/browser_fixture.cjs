@@ -17,7 +17,7 @@ async function freePort() {
   return port;
 }
 
-async function startApp(t) {
+async function startApp(t, { recoveryBase = false, appLog } = {}) {
   if (process.env.GW_ACCEPTANCE_ENDPOINT) {
     const endpoint = new URL(process.env.GW_ACCEPTANCE_ENDPOINT);
     assert.equal(endpoint.protocol, 'http:');
@@ -47,14 +47,21 @@ async function startApp(t) {
   await fs.copyFile(path.join(project, 'app.py'), entry);
   await fs.copyFile(path.join(project, '.streamlit/config.toml'), path.join(fixture, '.streamlit/config.toml'));
   env.PYTHONPATH = project;
+  if (recoveryBase) env.APP_BASE_URL = base;
   const server = spawn(process.env.GW_E2E_PYTHON || path.join(project, '.venv/bin/python'), [
     '-m', 'streamlit', 'run', entry, '--server.headless=true',
     '--server.address=127.0.0.1', '--server.port=' + port, '--server.fileWatcherType=none',
     '--browser.gatherUsageStats=false', '--secrets.files=' + settings,
   ], { cwd: fixture, env, stdio: ['ignore', 'ignore', 'pipe'] });
   // Keep application logs out of the test report (including connection exceptions).
-  server.stderr.resume();
-  t.after(() => { server.kill(); });
+  if (appLog) server.stderr.pipe(appLog, {end: false});
+  else server.stderr.resume();
+  t.after(async () => {
+    if (server.exitCode !== null || server.signalCode !== null) return;
+    const closed = new Promise(resolve => server.once('exit', resolve));
+    server.kill();
+    await closed;
+  });
   let healthy = false;
   for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt++) {
     try { healthy = (await fetch(base + '/_stcore/health')).ok; } catch {}

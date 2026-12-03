@@ -12,8 +12,8 @@ from unittest.mock import patch
 from _goodwill_test_helpers import ensure_streamlit_importable, FakeStreamlit
 
 ensure_streamlit_importable()
-import guideline_page as page
-from guidelines import snapshot_token
+from goodwill.ui import guideline_page as page
+from goodwill.services.guidelines import snapshot_token
 
 ADMIN = {"user_id": 7, "user_type": "Administrator", "full_name": "Morgan Lee"}
 STAFF = {"user_id": 8, "user_type": "Store Staff", "branch_id": 1}

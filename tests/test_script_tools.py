@@ -19,7 +19,7 @@ def load_script(filename):
     mysql_connector = types.ModuleType("mysql.connector")
     mysql_connector.Error = FakeDatabaseError
     mysql.connector = mysql_connector
-    auth = types.ModuleType("auth")
+    auth = types.ModuleType("goodwill.services.auth")
 
     def fake_hash(password):
         if not password or len(password.encode("utf-8")) > 72:
@@ -27,16 +27,13 @@ def load_script(filename):
         return "bcrypt-hash"
 
     auth.hash_password = fake_hash
-    database = types.ModuleType("database")
+    database = types.ModuleType("goodwill.core.database")
     database.get_connection = lambda: None
-    guidelines = types.ModuleType("guidelines")
+    guidelines = types.ModuleType("goodwill.services.guidelines")
     guidelines.LOOKUPS = (("CATEGORY", "Category_Id", "Category_Name", "Category"),)
     guidelines.VERSION_FIELDS = ("Guideline_Id", "Guideline_Suggested_Price")
 
-    modules = {
-        "mysql": mysql, "mysql.connector": mysql_connector,
-        "auth": auth, "database": database, "guidelines": guidelines,
-    }
+    modules = {m.__name__: m for m in (mysql, mysql_connector, auth, database, guidelines)}
     spec = importlib.util.spec_from_file_location("gw_test_script_" + filename[:-3], SCRIPTS / filename)
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, modules):

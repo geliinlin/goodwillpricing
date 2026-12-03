@@ -180,7 +180,7 @@ def _confirm(database_name, target_username, action):
 def run(argv=None):
     args = _args(argv)
     # Lazy imports: no DB or Streamlit startup just to parse CLI arguments.
-    from database import get_connection
+    from goodwill.core.database import get_connection
 
     # Preflight is read-only, on its own connection. Never verify writes against
     # the previous REPEATABLE READ snapshot; start a fresh connection instead.
@@ -223,8 +223,8 @@ def run(argv=None):
     else:
         # This branch requires a real login, not merely an --actor username.
         # users_service then rechecks the actor's DB permission in its own transaction.
-        from auth import authenticate
-        from users_service import set_management_access
+        from goodwill.services.auth import authenticate
+        from goodwill.services.users_service import set_management_access
         password = getpass(f"Password for Administrator '{args.actor}': ")
         actor = authenticate(args.actor, password)
         if not (actor and actor.get("user_type") == "Administrator"

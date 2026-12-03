@@ -14,48 +14,29 @@ import sys
 import tomllib
 from pathlib import Path
 
-SKIP_DIRS = {".git", ".idea", ".venv", "venv", "__pycache__", "tests", "scripts",
-             "test-results", "migrations", ".desktop_build", "dist", "build", "desktop_packager", ".pytest_cache",
-             ".mypy_cache", ".ruff_cache", ".codex", "node_modules"}
-SKIP_SUFFIX = {".db", ".sqlite", ".sqlite3", ".key", ".p12", ".pfx", ".sql",
-               ".log", ".zip", ".tar", ".gz", ".bak", ".pyc", ".xlsx", ".xls", ".csv"}
-SKIP_FILES = {"secrets.toml", ".env", "ca.key", "id_rsa", "id_ed25519", "credentials.json"}
-KEEP_SUFFIX = {".py", ".css", ".html", ".htm", ".svg", ".png", ".jpg", ".jpeg",
-               ".gif", ".ico", ".icns", ".json", ".toml", ".txt", ".md", ".woff2"}
+# Only these application inputs belong in the desktop payload. The launcher
+# templates are validated and added separately by build().
+RUNTIME_INPUTS = (
+    "app.py", "goodwill/**/*.py", "styles/*.css", ".streamlit/config.toml", "ca.pem",
+)
 
 
 def safe_files(project: Path):
-    for path in project.rglob("*"):
-        if path.is_symlink() or not path.is_file():
-            continue
-        relative = path.relative_to(project)
-        if any(part in SKIP_DIRS for part in relative.parts[:-1]):
-            continue
-        if any(part.startswith(".") and part != ".streamlit" for part in relative.parts[:-1]):
-            continue
-        if relative.name.lower().startswith((".env.", ".goodwill-config-")):
-            continue
-        if relative.name.lower() in SKIP_FILES or "secret" in relative.name.lower():
-            continue
-        # Exclude development/maintenance tools from the shipped executable.
-        if len(relative.parts) == 1 and relative.suffix == ".py" and (
-            relative.stem.startswith(("test_", "tests_", "apply_", "check_", "reset_", "run_"))
-            or relative.name == "create_user.py"
-            or not relative.stem.isidentifier()
-        ):
-            continue
-        if relative.name == "ca.pem" and b"PRIVATE KEY" in path.read_bytes():
-            raise SystemExit("ca.pem contains private key material")
-        if relative.suffix.lower() not in KEEP_SUFFIX:
-            if relative.name != "ca.pem":
+    for pattern in RUNTIME_INPUTS:
+        for path in sorted(project.glob(pattern)):
+            relative = path.relative_to(project)
+            if path.is_symlink() or not path.is_file():
                 continue
-        if relative.name.endswith(".pem") and relative.name != "ca.pem":
-            continue
-        if relative.parts[0] == ".streamlit" and relative.as_posix() != ".streamlit/config.toml":
-            continue
-        if path.stat().st_size > 20_000_000:
-            continue
-        yield path, relative
+            if any((project / parent).is_symlink() for parent in relative.parents):
+                continue
+            if path.suffix == ".py" and (
+                not all(part.isidentifier() for part in relative.with_suffix("").parts)
+                or "secret" in path.name.lower()
+            ):
+                continue
+            if path.name == "ca.pem" and b"PRIVATE KEY" in path.read_bytes():
+                raise SystemExit("ca.pem contains private key material")
+            yield path, relative
 
 
 def stage_project(project: Path, dest: Path) -> int:
@@ -70,7 +51,7 @@ def stage_project(project: Path, dest: Path) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
         count += 1
-    if any(p.name in SKIP_FILES or "secret" in p.name.lower() for p in dest.rglob("*")):
+    if any("secret" in p.name.lower() for p in dest.rglob("*")):
         raise SystemExit("Safety check failed: credential file appeared in bundle")
     return count
 
@@ -138,9 +119,10 @@ def build(project: Path, inspect_only: bool = False) -> None:
             opts += ["--collect-all", lib]
     # Local imports are not statically visible in launcher.py: ask PyInstaller
     # to scan every local module and follow its dependency graph.
-    for file in sorted(stage.glob("*.py")):
-        if file.stem.isidentifier() and file.stem != "__init__":
-            opts += ["--hidden-import", file.stem]
+    for file in sorted(stage.rglob("*.py")):
+        if file.name != "__init__.py":
+            module = ".".join(file.relative_to(stage).with_suffix("").parts)
+            opts += ["--hidden-import", module]
     opts += data_args + [str(packager / "launcher.py")]
     print("Building GoodwillPricing for:", sys.platform)
     subprocess.run(opts, cwd=project, check=True)

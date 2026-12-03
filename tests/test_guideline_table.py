@@ -1,7 +1,7 @@
 """Regression tests for the pure six-column filter and priority-sort rules."""
 from decimal import Decimal
 import unittest
-from guideline_table import COLUMNS, display_value, filter_options, filter_rows, next_sort, sort_rows
+from goodwill.ui.guideline_table import COLUMNS, display_value, filter_options, filter_rows, next_sort, sort_rows
 
 ROWS = [
     dict(Guideline_Id=1, Item_Type_Name='Furniture', Category_Name='Tables',

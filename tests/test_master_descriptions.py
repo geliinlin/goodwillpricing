@@ -1,13 +1,14 @@
 """Offline regression checks for master-data descriptions and staff reference."""
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import configuration_service as config
-import configuration_page as config_page
-import staff_guidelines_page as staff_page
-import staff_guidelines_service as staff_service
-from dashboard_data import DashboardPermissionError
+from goodwill.services import configuration_service as config
+from goodwill.ui import configuration_page as config_page
+from goodwill.ui import staff_guidelines_page as staff_page
+from goodwill.services import staff_guidelines_service as staff_service
+from goodwill.data.dashboard_data import DashboardPermissionError
 from _goodwill_test_helpers import ScriptedConnection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,7 +88,7 @@ class AdminDescriptionTests(unittest.TestCase):
         st.text_area.assert_called_once()
 
     def test_admin_config_table_includes_description(self):
-        source = (ROOT / 'configuration_page.py').read_text()
+        source = (ROOT / 'goodwill/ui/configuration_page.py').read_text()
         self.assertIn("entry['Description']", source)
         self.assertIn("'Branch_Description'", source)
 
@@ -166,8 +167,10 @@ class StaffDescriptionTests(unittest.TestCase):
             staff_page._attribute_reference(STAFF)
             self.assertEqual(st.button.call_args.args[0], 'View Attribute Descriptions')
             st.button.call_args.kwargs['on_click']()
-            st.selectbox.return_value = 'Categories'
-            st.text_input.return_value = ''
+            st.selectbox.side_effect = lambda label, options, **kwargs: (
+                None if label == 'Search descriptions' else 'Categories'
+            )
+            st.columns.side_effect = lambda spec, **kwargs: [nullcontext() for _ in range(spec if isinstance(spec, int) else len(spec))]
             staff_page._attribute_reference(STAFF)
             self.assertEqual(st.button.call_args.args[0], 'Hide Attribute Descriptions')
             st.button.call_args.kwargs['on_click']()

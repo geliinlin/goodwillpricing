@@ -69,7 +69,7 @@ def snapshot(stage):
                     FROM USER_ACCOUNT u LEFT JOIN USER_PASSWORD_STATE ps USING(User_Id) WHERE u.User_Id=2''')
         result['employee'] = cur.fetchone()
     if stage == 'account-disabled':
-        from pricing_decision import PricingValidationError, save_pricing_decision
+        from goodwill.services.pricing_decision import PricingValidationError, save_pricing_decision
         draft = dict(item_type_id=1, category_id=1, brand_id=1, condition_id=1, guideline_id=1,
                      staff_id=2, branch_id=1, suggested_price='12.50', item_received_date=date.today(),
                      item_description='Disabled employee')
@@ -81,11 +81,11 @@ def snapshot(stage):
         else:
             raise AssertionError('Inactive employee saved a decision')
     if stage == 'reauthenticated':
-        import auth
-        import dashboard_data
-        import guidelines
-        import reports_data
-        import users_service
+        from goodwill.services import auth
+        from goodwill.data import dashboard_data
+        from goodwill.services import guidelines
+        from goodwill.data import reports_data
+        from goodwill.services import users_service
         with patch.object(auth, 'get_connection', connect):
             actor = auth.authenticate('staff_e2e', (directory/'login-password').read_text())
         assert actor['user_type'] == 'Store Staff'
@@ -100,9 +100,9 @@ def snapshot(stage):
 
 
 def check_temporary_session_expiry(config):
-    import auth
-    import users_service
-    from password_recovery import change_temporary_password
+    from goodwill.services import auth
+    from goodwill.services import users_service
+    from goodwill.services.password_recovery import change_temporary_password
 
     def connect():
         return mysql.connector.connect(**config)

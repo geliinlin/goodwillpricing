@@ -8,7 +8,8 @@ COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
 RUN useradd --create-home --uid 10001 appuser
-COPY --chown=appuser:appuser *.py ./
+COPY --chown=appuser:appuser app.py ./
+COPY --chown=appuser:appuser goodwill/ ./goodwill/
 COPY --chown=appuser:appuser .streamlit/config.toml .streamlit/config.toml
 COPY --chown=appuser:appuser styles/*.css ./styles/
 COPY --chown=appuser:appuser scripts/*.py ./scripts/

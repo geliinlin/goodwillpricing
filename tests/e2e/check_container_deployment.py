@@ -23,9 +23,9 @@ def build_release(image, output):
     # Exercise the release rules with synthetic canaries, never with a developer's private settings.
     with tempfile.TemporaryDirectory() as tmp:
         context = Path(tmp)
-        for source in [*ROOT.glob('*.py'), ROOT/'requirements.txt', ROOT/'Dockerfile', ROOT/'.dockerignore']:
+        for source in [ROOT/'app.py', ROOT/'requirements.txt', ROOT/'Dockerfile', ROOT/'.dockerignore']:
             shutil.copy2(source,context/source.name)
-        for directory in ('styles','scripts'):
+        for directory in ('goodwill','styles','scripts'):
             shutil.copytree(ROOT/directory,context/directory,ignore=shutil.ignore_patterns('__pycache__'))
         (context/'.streamlit').mkdir()
         shutil.copy2(ROOT/'.streamlit/config.toml',context/'.streamlit/config.toml')
@@ -96,7 +96,8 @@ def run():
             time.sleep(1)
         else:
             raise RuntimeError('Release image did not start')
-        checked = docker('exec',app,'python','-c',"""import database, json, os, pathlib, sys, streamlit
+        checked = docker('exec',app,'python','-c',"""import json, os, pathlib, sys, streamlit
+from goodwill.core import database
 root = pathlib.Path('/app')
 assert not any((root/p).exists() for p in ('.git','.desktop_build','.streamlit/secrets.toml','test-results','.venv','desktop_packager','.env'))
 with database.get_connection() as conn, conn.cursor() as cur:

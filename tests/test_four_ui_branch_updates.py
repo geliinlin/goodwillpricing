@@ -4,8 +4,8 @@ import unittest
 from unittest.mock import patch
 from _goodwill_test_helpers import FakeStreamlit, ensure_streamlit_importable
 ensure_streamlit_importable()
-import item_search_page as pricing
-import dashboard_page as dash
+from goodwill.ui import item_search_page as pricing
+from goodwill.ui import dashboard_page as dash
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -91,12 +91,12 @@ class FourUpdatesTests(unittest.TestCase):
         self.assertNotIn(None,kw['options'])
 
     def test_helper_captions_are_removed(self):
-        source=(ROOT/'item_search_page.py').read_text()
+        source=(ROOT/'goodwill/ui/item_search_page.py').read_text()
         self.assertNotIn("st.caption('No-label, Generic, Name brand or Designer')", source)
         self.assertNotIn("st.caption('Assess wear, damage and overall quality before pricing.')",source)
 
     def test_dashboard_pricing_button_shares_hero_card_with_steps(self):
-        source=(ROOT/'dashboard_page.py').read_text()
+        source=(ROOT/'goodwill/ui/dashboard_page.py').read_text()
         self.assertIn('details, action = st.columns([4.6, 1]',source)
         self.assertIn('with action:',source)
         css=(ROOT/'styles/dashboard.css').read_text()

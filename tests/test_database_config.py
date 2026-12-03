@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import database
+from goodwill.core import database
 
 
 class DatabaseConfigTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class DatabaseConfigTests(unittest.TestCase):
 
     def test_connection_factory_receives_configuration_without_real_connection(self):
         with patch.dict(os.environ, self.env, clear=True), \
-             patch("database.mysql.connector.connect") as connection:
+             patch("goodwill.core.database.mysql.connector.connect") as connection:
             actual = database.get_connection()
         self.assertIs(actual, connection.return_value)
         self.assertEqual(connection.call_args.kwargs["host"], "db.example.invalid")

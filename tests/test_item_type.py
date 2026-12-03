@@ -6,11 +6,11 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import mysql.connector
-import guidelines as service
+from goodwill.services import guidelines as service
 from _goodwill_test_helpers import FakeStreamlit, ensure_streamlit_importable
 
 ensure_streamlit_importable()
-import guideline_page as page
+from goodwill.ui import guideline_page as page
 
 ADMIN = {"user_id": 7, "user_type": "Administrator", "full_name": "Morgan Lee"}
 STAFF = {"user_id": 8, "user_type": "Store Staff", "branch_id": 1}
@@ -35,15 +35,15 @@ class ItemTypeServiceTests(unittest.TestCase):
 
     def test_authorized_admin_delegates_to_configuration_service(self):
         authorized = {**ADMIN, 'can_manage_users_config': True}
-        with patch('configuration_service.create_master_data', return_value=17) as create:
+        with patch('goodwill.services.configuration_service.create_master_data', return_value=17) as create:
             result = service.create_item_type(authorized, 'Furniture')
         self.assertEqual(result, 17)
         create.assert_called_once_with(authorized, 'item_types', {'Item_Type_Name': 'Furniture'})
 
     def test_duplicate_errors_have_user_facing_message(self):
-        from configuration_service import ConfigurationError
+        from goodwill.services.configuration_service import ConfigurationError
         authorized = {**ADMIN, 'can_manage_users_config': True}
-        with patch('configuration_service.create_master_data', side_effect=ConfigurationError('already exists')):
+        with patch('goodwill.services.configuration_service.create_master_data', side_effect=ConfigurationError('already exists')):
             with self.assertRaisesRegex(service.GuidelineError, 'already exists'):
                 service.create_item_type(authorized, 'Furniture')
 

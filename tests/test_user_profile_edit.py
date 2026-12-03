@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from _goodwill_test_helpers import FakeStreamlit, ScriptedConnection
-import users_service as svc
-import users_page as page
+from goodwill.services import users_service as svc
+from goodwill.ui import users_page as page
 
 ADMIN = {'user_id': 1, 'user_type': 'Administrator',
          'can_manage_users_config': True, 'full_name': 'Karen Whitfield'}

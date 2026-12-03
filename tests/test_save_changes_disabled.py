@@ -5,9 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from _goodwill_test_helpers import FakeStreamlit
-import users_page
-import guideline_page
-import configuration_page
+from goodwill.ui import users_page
+from goodwill.ui import guideline_page
+from goodwill.ui import configuration_page
 
 
 ADMIN = {'user_id': 1, 'user_type': 'Administrator', 'can_manage_users_config': True}

@@ -13,14 +13,14 @@ from mariadb_fixture import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import auth
-from item_search import get_active_price_guideline
-import configuration_service as config
-import dashboard_data as dashboard
-import guidelines as guides
-import password_recovery as recovery
-import reports_data as reports
-import users_service as users
+from goodwill.services import auth
+from goodwill.services.item_search import get_active_price_guideline
+from goodwill.services import configuration_service as config
+from goodwill.data import dashboard_data as dashboard
+from goodwill.services import guidelines as guides
+from goodwill.services import password_recovery as recovery
+from goodwill.data import reports_data as reports
+from goodwill.services import users_service as users
 
 OUT = ROOT / 'test-results/admin-workflow'
 ADMIN = dict(user_id=1, user_type='Administrator', can_manage_users_config=True)

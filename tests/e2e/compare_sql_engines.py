@@ -16,7 +16,7 @@ OUT = ROOT/'test-results/deployment-readiness'
 def inventory():
     # Include dynamic SQL construction sites. Counts refer to source locations, not query coverage.
     locations = {}
-    for file in sorted([*ROOT.glob('*.py'), *(ROOT/'scripts').glob('*.py')]):
+    for file in sorted([ROOT/'app.py', *(ROOT/'goodwill').rglob('*.py'), *(ROOT/'scripts').glob('*.py')]):
         if file.name.startswith('test'):
             continue
         tree = ast.parse(file.read_text())

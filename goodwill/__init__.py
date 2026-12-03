@@ -1,0 +1,1 @@
+"""Goodwill Pricing Management System."""

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def metrics_from_source(users):
-    source = (ROOT / 'users_page.py').read_text(encoding='utf-8')
+    source = (ROOT / 'goodwill/ui/users_page.py').read_text(encoding='utf-8')
     tree = ast.parse(source)
     directory = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                      and node.name == '_directory')
@@ -16,7 +16,7 @@ def metrics_from_source(users):
                               for target in node.targets))
     expr = ast.Expression(body=assignment.value)
     ast.fix_missing_locations(expr)
-    return eval(compile(expr, str(ROOT / 'users_page.py'), 'eval'),
+    return eval(compile(expr, str(ROOT / 'goodwill/ui/users_page.py'), 'eval'),
                 {'ROLE_STAFF': 'Store Staff', 'ROLE_ADMIN': 'Administrator'},
                 {'users': users})
 
@@ -42,7 +42,7 @@ class UserSummaryMetricsTests(unittest.TestCase):
 
     def test_grid_responsive_and_separate_from_existing_controls(self):
         css = (ROOT / 'styles/users.css').read_text(encoding='utf-8')
-        py = (ROOT / 'users_page.py').read_text(encoding='utf-8')
+        py = (ROOT / 'goodwill/ui/users_page.py').read_text(encoding='utf-8')
         self.assertIn('gw-users-metrics-grid', css)
         self.assertIn('repeat(5, minmax(0, 1fr))', css)
         self.assertIn('max-width: 850px', css)

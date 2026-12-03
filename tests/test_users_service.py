@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from _goodwill_test_helpers import ScriptedConnection
-import users_service as svc
-import auth
+from goodwill.services import users_service as svc
+from goodwill.services import auth
 
 ADMIN = {'user_id': 1, 'user_type': 'Administrator', 'can_manage_users_config': True}
 STAFF = {'user_id': 2, 'user_type': 'Store Staff', 'can_manage_users_config': True}

@@ -17,10 +17,10 @@ from mysql_fixture import mysql_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import dashboard_data
-import database
-import reports_data
-import users_service
+from goodwill.data import dashboard_data
+from goodwill.core import database
+from goodwill.data import reports_data
+from goodwill.services import users_service
 from desktop_packager.launcher import probe_connection
 from scripts import check_configuration_schema, check_database_connection, check_guideline_schema
 

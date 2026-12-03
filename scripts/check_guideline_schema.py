@@ -6,8 +6,8 @@ Exits with an error if duplicate active guidelines are found.
 
 import mysql.connector
 
-from database import get_connection
-from guidelines import LOOKUPS, VERSION_FIELDS
+from goodwill.core.database import get_connection
+from goodwill.services.guidelines import LOOKUPS, VERSION_FIELDS
 
 
 REQUIRED_TABLES = {

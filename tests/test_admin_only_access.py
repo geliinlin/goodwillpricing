@@ -3,10 +3,10 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch, Mock
 from _goodwill_test_helpers import FakeStreamlit
-import auth
-import users_service as service
-import dashboard_page
-import dashboard_router
+from goodwill.services import auth
+from goodwill.services import users_service as service
+from goodwill.ui import dashboard_page
+from goodwill.ui import dashboard_router
 
 ROOT = Path(__file__).resolve().parents[1]
 STAFF = {'user_id':2,'user_type':'Store Staff','full_name':'Ashley Brennan',

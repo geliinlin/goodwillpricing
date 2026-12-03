@@ -143,17 +143,18 @@ class ManageAccessTests(unittest.TestCase):
     def test_normal_grant_uses_authenticated_service(self):
         before = FakeConnection()
         after = FakeConnection(authorized=True)
-        db = types.ModuleType("database")
+        db = types.ModuleType("goodwill.core.database")
         connections = iter([before, after])
         db.get_connection = lambda: next(connections)
-        auth = types.ModuleType("auth")
+        auth = types.ModuleType("goodwill.services.auth")
         auth.authenticate = lambda name, password: {
             "user_id": 9, "user_type": "Administrator", "can_manage_users_config": True
         } if (name, password) == ("existing_admin", "correct") else None
-        service = types.ModuleType("users_service")
+        service = types.ModuleType("goodwill.services.users_service")
         calls = []
         service.set_management_access = lambda actor, uid, allowed: calls.append((actor, uid, allowed))
-        with patch.dict(sys.modules, {"database": db, "auth": auth, "users_service": service}), \
+        modules = {m.__name__: m for m in (db, auth, service)}
+        with patch.dict(sys.modules, modules), \
              patch.object(module, "_confirm"), patch.object(module, "getpass", return_value="correct"):
             module.run(["--username", "kwhitfield", "--grant", "--actor", "existing_admin"])
         self.assertEqual(len(calls), 1)
@@ -162,13 +163,14 @@ class ManageAccessTests(unittest.TestCase):
 
     def test_bad_actor_password_prevents_write(self):
         before = FakeConnection()
-        db = types.ModuleType("database")
+        db = types.ModuleType("goodwill.core.database")
         db.get_connection = lambda: before
-        auth = types.ModuleType("auth")
+        auth = types.ModuleType("goodwill.services.auth")
         auth.authenticate = lambda *args: None
-        service = types.ModuleType("users_service")
+        service = types.ModuleType("goodwill.services.users_service")
         service.set_management_access = lambda *args: self.fail("must not mutate")
-        with patch.dict(sys.modules, {"database": db, "auth": auth, "users_service": service}), \
+        modules = {m.__name__: m for m in (db, auth, service)}
+        with patch.dict(sys.modules, modules), \
              patch.object(module, "_confirm"), patch.object(module, "getpass", return_value="wrong"):
             with self.assertRaisesRegex(module.AccessScriptError, "authentication"):
                 module.run(["--username", "kwhitfield", "--grant", "--actor", "existing_admin"])

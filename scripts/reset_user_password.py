@@ -9,8 +9,8 @@ from getpass import getpass
 
 import mysql.connector
 
-from auth import hash_password
-from database import get_connection
+from goodwill.services.auth import hash_password
+from goodwill.core.database import get_connection
 
 
 def reset_password() -> None:

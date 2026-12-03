@@ -14,9 +14,8 @@ def run():
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='gw-regression-') as scratch:
         work = Path(scratch)
-        for p in ROOT.glob('*.py'):
-            shutil.copy2(p, work/p.name)
-        for directory in ('styles', 'migrations', 'tests', 'scripts'):
+        shutil.copy2(ROOT/'app.py', work/'app.py')
+        for directory in ('goodwill', 'styles', 'migrations', 'tests', 'scripts'):
             shutil.copytree(ROOT/directory, work/directory, ignore=shutil.ignore_patterns('__pycache__'))
         (work/'.streamlit').mkdir()
         shutil.copy2(ROOT/'.streamlit/config.toml', work/'.streamlit/config.toml')

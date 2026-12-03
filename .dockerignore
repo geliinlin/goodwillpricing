@@ -1,7 +1,7 @@
 # Only runtime sources and maintenance commands belong in the build context.
 **
-!/*.py
-/tests_*.py
+!/app.py
+!/goodwill/**/*.py
 !/requirements.txt
 !/ca.pem
 !/.streamlit/config.toml

@@ -5,10 +5,10 @@ import logging
 import mysql.connector
 import streamlit as st
 
-from auth import authenticate, get_active_user
-from dashboard_router import render_authenticated_app
-from style_loader import load_styles
-from password_recovery import (
+from goodwill.services.auth import authenticate, get_active_user
+from goodwill.ui.dashboard_router import render_authenticated_app
+from goodwill.ui.style_loader import load_styles
+from goodwill.services.password_recovery import (
     request_password_reset, complete_password_reset,
     change_temporary_password, PasswordRecoveryError,
 )

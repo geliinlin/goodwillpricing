@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class GuidelineFilterLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = (ROOT / 'guideline_page.py').read_text(encoding='utf-8')
+        cls.source = (ROOT / 'goodwill/ui/guideline_page.py').read_text(encoding='utf-8')
         cls.tree = ast.parse(cls.source)
         cls.table = next(n for n in ast.walk(cls.tree)
                          if isinstance(n, ast.FunctionDef) and n.name == '_table')

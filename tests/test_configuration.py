@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-import configuration_service as service
+from goodwill.services import configuration_service as service
 
 ADMIN = {'user_id': 7, 'user_type': 'Administrator', 'can_manage_users_config': True}
 STAFF = {'user_id': 8, 'user_type': 'Store Staff', 'can_manage_users_config': True}
@@ -152,8 +152,8 @@ class ConfigurationWiringTests(unittest.TestCase):
     def test_router_loader_and_migration_presence(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        self.assertIn('show_configuration(user)', (root / 'dashboard_router.py').read_text())
-        self.assertIn('"configuration.css"', (root / 'style_loader.py').read_text())
+        self.assertIn('show_configuration(user)', (root / 'goodwill/ui/dashboard_router.py').read_text())
+        self.assertIn('"configuration.css"', (root / 'goodwill/ui/style_loader.py').read_text())
         script = (root / 'migrations/003_master_data_management.sql').read_text()
         self.assertIn('MASTER_DATA_AUDIT', script)
         for name in ('Item_Type_Is_Active', 'Category_Is_Active', 'Brand_Is_Active',
@@ -163,9 +163,9 @@ class ConfigurationWiringTests(unittest.TestCase):
     def test_pricing_looks_up_active_only(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        self.assertIn('WHERE `{active_col}`=1', (root / 'item_search.py').read_text())
-        self.assertIn('AND {active_field} = 1', (root / 'guidelines.py').read_text())
-        self.assertIn('Branch_Is_Active=1', (root / 'users_service.py').read_text())
+        self.assertIn('WHERE `{active_col}`=1', (root / 'goodwill/services/item_search.py').read_text())
+        self.assertIn('AND {active_field} = 1', (root / 'goodwill/services/guidelines.py').read_text())
+        self.assertIn('Branch_Is_Active=1', (root / 'goodwill/services/users_service.py').read_text())
 
 
 if __name__ == '__main__':

@@ -40,6 +40,14 @@ def resource_root() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 
 
+def application_root() -> Path:
+    root = resource_root()
+    staged = root / "goodwill_app"
+    if getattr(sys, "frozen", False) or (staged / "app.py").is_file():
+        return staged
+    return root.parent
+
+
 def report(title: str, message: str) -> None:
     print(f"{title}: {message}", file=sys.stderr)
     if os.name == "nt":
@@ -89,7 +97,7 @@ def prepare_user_config(home: Path) -> tuple[Path, bool]:
         with os.fdopen(fd, "wb") as stream:
             stream.write(template.read_bytes())
         created = True
-    theme = resource_root() / "goodwill_app" / ".streamlit" / "config.toml"
+    theme = application_root() / ".streamlit" / "config.toml"
     target_theme = conf_dir / "config.toml"
     if theme.is_file() and not target_theme.exists():
         target_theme.write_bytes(theme.read_bytes())
@@ -406,7 +414,7 @@ def check_ready(url: str) -> bool:
 
 
 def serve() -> None:
-    project = resource_root() / "goodwill_app"
+    project = application_root()
     script = project / "app.py"
     if not script.is_file():
         raise RuntimeError(f"Bundled app.py not found: {script}")
@@ -430,6 +438,10 @@ def serve() -> None:
                 "--server.headless=true", "--server.fileWatcherType=none",
                 "--browser.gatherUsageStats=false", "--server.enableCORS=true",
                 "--server.enableXsrfProtection=true"]
+    # Streamlit also searches beside the entry script. In a source checkout
+    # that directory may contain the developer's separate database settings.
+    if project == resource_root().parent:
+        sys.argv.append(f"--secrets.files={user_dir() / '.streamlit' / 'secrets.toml'}")
     main()
 
 

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import database
+from goodwill.core import database
 from desktop_packager import build_portable
 
 
@@ -13,9 +13,10 @@ class ReleaseInputsTests(unittest.TestCase):
     def test_staging_excludes_evidence_and_env_variants(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name in ('app.py','test-results/log.json','.env.production.json','.streamlit/secrets.toml'):
+            for name in ('app.py','test-results/log.json','.env.production.json','.streamlit/secrets.toml',
+                         'goodwill/.env.local.py', 'goodwill/private_secrets.py'):
                 p = root/name
-                p.parent.mkdir(exist_ok=True)
+                p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text('synthetic')
             self.assertEqual([rel.as_posix() for _,rel in build_portable.safe_files(root)], ['app.py'])
 

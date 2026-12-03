@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from _goodwill_test_helpers import ensure_streamlit_importable, FakeStreamlit
 
 ensure_streamlit_importable()
-import item_search_page as page
+from goodwill.ui import item_search_page as page
 
 STAFF = {"User_Id": 5, "Staff_Id": 5, "Branch_Id": 3, "Branch_Name": "Mount Pleasant"}
 LOOKUPS = {

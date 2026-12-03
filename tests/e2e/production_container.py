@@ -179,7 +179,7 @@ def run():
             assert not any(p in details for p in passwords.values())
             print('Candidate health failure:',details,flush=True)
             raise
-        paths=[p for p in ROOT.glob('*.py') if not p.name.startswith('tests_')]
+        paths=[ROOT/'app.py', *(ROOT/'goodwill').rglob('*.py')]
         paths.extend((ROOT/'scripts').glob('*.py'))
         paths.extend((ROOT/'styles').glob('*.css'))
         paths.extend([ROOT/'.streamlit/config.toml',ROOT/'requirements.txt'])
@@ -190,7 +190,7 @@ def run():
         assert measured==expected
         evidence['artifact'].update(runtime_digest_verified=len(expected),image_id=docker('image','inspect','-f','{{.Id}}',image))
         security=docker('exec',app,'python','-c',"""import os,json,mysql.connector,sys,streamlit
-from database import get_config,get_connection
+from goodwill.core.database import get_config,get_connection
 from scripts.check_release_schema import check_schema
 with get_connection() as c,c.cursor() as q:
  q.execute("SELECT VERSION(),CURRENT_USER(),@@collation_database"); version,user,collation=q.fetchone()

@@ -4,8 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from _goodwill_test_helpers import FakeStreamlit
-import guideline_page
-import users_page
+from goodwill.ui import guideline_page
+from goodwill.ui import users_page
 
 
 class StatusSaveRowTests(unittest.TestCase):

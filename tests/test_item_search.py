@@ -3,7 +3,7 @@ import unittest
 from datetime import date, timedelta
 from decimal import Decimal
 from _goodwill_test_helpers import ScriptedConnection
-import item_search as mod
+from goodwill.services import item_search as mod
 
 
 class ItemSearchTests(unittest.TestCase):

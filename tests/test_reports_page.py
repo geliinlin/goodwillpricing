@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from _goodwill_test_helpers import ensure_streamlit_importable, FakeStreamlit
 ensure_streamlit_importable()
-import reports_page as page
+from goodwill.ui import reports_page as page
 
 ADMIN = {'user_id': 7, 'user_type': 'Administrator'}
 STAFF = {'user_id': 4, 'user_type': 'Store Staff'}

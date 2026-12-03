@@ -6,7 +6,7 @@ This script never modifies database records.
 
 import mysql.connector
 
-from database import get_connection
+from goodwill.core.database import get_connection
 
 
 CORE_TABLES = (

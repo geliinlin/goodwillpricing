@@ -5,6 +5,7 @@ They deliberately don't use real credentials or access MySQL.
 """
 from pathlib import Path
 import ast
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,7 @@ def source(name):
 
 class UIRefinementTests(unittest.TestCase):
     def test_configuration_add_resets_selection_and_existing_row_wins(self):
-        s = source('configuration_page.py')
+        s = source('goodwill/ui/configuration_page.py')
         self.assertIn("st.session_state[f'gw_config_grid_epoch_{kind}']", s)
         self.assertIn('grid_epoch = st.session_state.get(', s)
         self.assertIn('if selected_id is not None:', s)
@@ -34,15 +35,32 @@ class UIRefinementTests(unittest.TestCase):
 
     def test_compact_pricing_steps_and_all_staff_cards_same_base(self):
         s = source('styles/dashboard.css')
-        self.assertIn('width:18px;height:18px', s)
-        self.assertIn('font-size:17px', s)
-        for key in ['staff_guidelines', 'staff_history', 'staff_reprint']:
-            self.assertIn('st-key-gw_action_' + key, s)
-        self.assertIn('margin-top: auto', s)
-        self.assertIn('background: var(--gw-surface)', s)
+        # Verify the current reference layout, independently of CSS whitespace.
+        steps = re.findall(r'^\s*\.gw-step-dot\s*\{([^{}]*)\}', s, re.MULTILINE)
+        self.assertEqual(len(steps), 2)  # desktop and responsive override
+        desktop, responsive = steps
+        for rule, size, font in ((desktop, 40, 18), (responsive, 34, 15)):
+            self.assertRegex(rule, rf'\bwidth:\s*{size}px\s*;')
+            self.assertRegex(rule, rf'\bheight:\s*{size}px\s*;')
+            self.assertRegex(rule, rf'\bfont-size:\s*{font}px\s*;')
+        self.assertRegex(desktop, r'border-radius:\s*50%\s*;')
+        self.assertRegex(s, r'\.gw-step::before\s*\{\s*display:\s*none\s*;')
+        cta = re.search(r'\.st-key-gw_staff_start button\s*\{([^{}]*)\}', s)
+        self.assertIsNotNone(cta)
+        self.assertRegex(cta.group(1), r'font-size:\s*17px\s*!important')
+        keys = ['staff_guidelines', 'staff_history', 'staff_reprint']
+        shared = r':is\(\s*' + r',\s*'.join(
+            r'\.st-key-gw_action_' + key for key in keys) + r'\s*\)'
+        cards = re.search(shared + r'\s*\{([^{}]*)\}', s)
+        self.assertIsNotNone(cards)
+        self.assertRegex(cards.group(1), r'background:\s*var\(--gw-surface\)')
+        self.assertRegex(cards.group(1), r'min-height:\s*190px\s*;')
+        buttons = re.search(shared + r'\s*\[data-testid="stButton"\]\s*\{([^{}]*)\}', s)
+        self.assertIsNotNone(buttons)
+        self.assertRegex(buttons.group(1), r'margin-top:\s*auto\s*;')
 
     def test_status_review_warns_before_saving_and_preserves_db_ownership(self):
-        s = source('users_page.py')
+        s = source('goodwill/ui/users_page.py')
         self.assertIn('original_active = bool(selected[\'User_Is_Active\'])', s)
         self.assertIn('status_changed = valid_status and active != original_active', s)
         self.assertIn('disabled=not status_changed', s)
@@ -54,7 +72,7 @@ class UIRefinementTests(unittest.TestCase):
         self.assertIn('min-height: 36px !important', css)
 
     def test_guideline_native_sort_disabled_and_custom_priority_preserved(self):
-        s = source('guideline_page.py')
+        s = source('goodwill/ui/guideline_page.py')
         self.assertIn("selection_mode='single-row'", s)
         css = source('styles/guidelines.css')
         self.assertIn('[data-testid="stDataFrame"]::after', css)
@@ -64,7 +82,7 @@ class UIRefinementTests(unittest.TestCase):
         self.assertIn('selection = event.selection.rows', s)
 
     def test_all_changed_python_sources_parse(self):
-        for name in ('configuration_page.py', 'users_page.py', 'guideline_page.py'):
+        for name in ('goodwill/ui/configuration_page.py', 'goodwill/ui/users_page.py', 'goodwill/ui/guideline_page.py'):
             with self.subTest(name=name):
                 ast.parse(source(name), filename=name)
 
@@ -79,7 +97,7 @@ class UIInteractionRegressionTests(unittest.TestCase):
     def test_configuration_add_then_click_existing_row_opens_edit(self):
         from unittest.mock import patch
         from _goodwill_test_helpers import FakeStreamlit
-        import configuration_page as page
+        from goodwill.ui import configuration_page as page
 
         admin = {'user_id': 7, 'user_type': 'Administrator', 'can_manage_users_config': True}
         row = {'Item_Type_Id': 12, 'Item_Type_Name': 'Shoes',
@@ -124,7 +142,7 @@ class UIInteractionRegressionTests(unittest.TestCase):
     def test_user_status_pending_diff_is_visible_before_db_update(self):
         from unittest.mock import patch
         from _goodwill_test_helpers import FakeStreamlit
-        import users_page as page
+        from goodwill.ui import users_page as page
 
         admin = {'user_id': 1, 'user_type': 'Administrator',
                  'can_manage_users_config': True}
@@ -157,4 +175,10 @@ class UIInteractionRegressionTests(unittest.TestCase):
             ui.selects['gw_users_status_10_1'] = 'Active'
             page._directory(admin, directory)
             self.assertNotIn('Saved status:', ''.join(ui.markdowns))
-            self.assertFalse(any(label == 'Save status' for label, _ in ui.button_calls))
+            opts = [kw for label, kw in ui.button_calls
+                    if label == 'Save status']
+            self.assertEqual(len(opts), 1)
+            self.assertEqual(opts[0]['width'], 'content')
+            self.assertEqual(opts[0]['type'], 'primary')
+            self.assertTrue(opts[0]['disabled'])
+            save.assert_not_called()

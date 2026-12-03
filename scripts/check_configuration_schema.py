@@ -3,7 +3,7 @@ Run from the project root: python -m scripts.check_configuration_schema
 """
 from __future__ import annotations
 
-from database import get_connection
+from goodwill.core.database import get_connection
 
 REQUIRED_COLUMNS = {
     'ITEM_TYPE': 'Item_Type_Is_Active',

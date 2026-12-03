@@ -64,8 +64,8 @@ def audit(archives):
         leaf = Path(name).name.lower()
         if leaf == 'secrets.toml' or leaf == '.env' or (leaf.startswith('.env.') and leaf!='.env.example'):
             findings.add(('private configuration filename',name))
-        if name.endswith('/goodwill_app/database.py'):
-            compared[name] = data == (ROOT/'database.py').read_bytes()
+        if name.endswith(('/goodwill_app/goodwill/core/database.py', '/goodwill_app/database.py')):
+            compared[name] = data == (ROOT/'goodwill/core/database.py').read_bytes()
         if data.startswith(b'PK\x03\x04') and zipfile.is_zipfile(io.BytesIO(data)):
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 for entry in archive.infolist():

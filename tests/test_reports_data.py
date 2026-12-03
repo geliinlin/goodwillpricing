@@ -6,7 +6,7 @@ from decimal import Decimal
 import unittest
 
 from _goodwill_test_helpers import ScriptedConnection
-import reports_data as data
+from goodwill.data import reports_data as data
 
 ADMIN = {'user_id': 7, 'user_type': 'Administrator'}
 STAFF = {'user_id': 8, 'user_type': 'Store Staff'}

@@ -20,26 +20,58 @@ A role-based pricing decision support system built with **Python, Streamlit, and
 
 ## Project structure
 
-| Path | Purpose |
-| --- | --- |
-| `app.py` | Streamlit entry point and application navigation |
-| `auth.py`, `database.py` | Authentication and MySQL connections |
-| `dashboard_page.py`, `dashboard_data.py` | Administrator and store-staff dashboards |
-| `guideline_page.py`, `guidelines.py`, `guideline_table.py` | Pricing guideline management |
-| `item_search_page.py`, `item_search.py`, `pricing_decision.py` | Staff pricing workflow, final decision, tag generation |
-| `configuration_page.py`, `configuration_service.py` | Item Types, Categories, Brand Tiers, Conditions, and related configuration |
-| `users_page.py`, `users_service.py` | User accounts and access management |
-| `reports_page.py`, `reports_data.py` | Reporting and pricing activity |
-| `styles/`, `.streamlit/config.toml` | Application CSS and Streamlit configuration |
-| `migrations/` | Numbered database migrations |
-| `tests/`, `scripts/` | Automated tests and maintenance scripts |
-| `desktop_packager/build_portable.py` | Cross-platform PyInstaller build driver |
-| `desktop_packager/launcher.py` | Desktop launcher and first-run database setup wizard |
-| `desktop_packager/prepare_team_profile.py` | Non-secret team database defaults |
-| `desktop_packager/template/` | Shared non-secret defaults and a placeholder secrets example |
-| `.desktop_build/` | Generated staging files, build cache, and desktop output (**not committed**) |
+Run commands from the directory containing `app.py`. Streamlit runs that file directly. Application modules use the `goodwill` package, so the page renderers live outside Streamlit's root-level `pages/` auto-discovery directory.
 
-The application provides **Administrator** and **Store Staff** roles. Administrators maintain guidelines, master data, and user accounts; store staff select item attributes, search for an applicable guideline, save a final price, and print or reprint a tag. Historical pricing decisions are stored in MySQL.
+| Path | Contents |
+| --- | --- |
+| `app.py` | Streamlit configuration, login, recovery screens and authenticated session refresh |
+| `goodwill/ui/` | Navigation, page rendering, tables and stylesheet loading |
+| `goodwill/ui/search_history.py` | Shared recent-search dropdowns; up to eight confirmed searches per field and authenticated user, in Streamlit session state only |
+| `goodwill/services/` | Authentication, account management, master data, guideline and pricing workflows. Writes and their transactions stay together here. |
+| `goodwill/data/` | Dashboard, history, receipt and report queries |
+| `goodwill/core/` | Database connections, SMTP delivery and the application resource root |
+| `styles/`, `.streamlit/` | Nine shared CSS files, Streamlit theme and configuration examples |
+| `migrations/` | Versioned MySQL/MariaDB SQL, including the read-only preflight |
+| `scripts/` | Command-line maintenance tools and focused offline test runners. Invoke as `python -m scripts.<module>`. |
+| `tests/`, `tests/e2e/` | Discoverable offline tests and separate disposable-database, browser and release checks |
+| `desktop_packager/` | Desktop launcher, native PyInstaller driver, team-profile utility and the two distributable templates |
+| `install_update.py`, `update_user_management_metrics.py` | Historical source patch tools. The category update checks paths and hashes and requires a matching project layout. |
+| `.desktop_build/` | Generated staging, PyInstaller cache and distribution output |
+
+### Module moves
+
+The following modules formerly lived beside `app.py`. Each keeps its filename in the destination directory shown, except for the separately identified legacy test.
+
+| Former root file(s) | Current directory | Responsibility |
+| --- | --- | --- |
+| `database.py`, `email_delivery.py` | `goodwill/core/` | MySQL settings and connection factory, outbound account email |
+| `auth.py`, `password_recovery.py`, `users_service.py` | `goodwill/services/` | Login and session checks, recovery tokens and password changes, user administration |
+| `configuration_service.py`, `guidelines.py`, `staff_guidelines_service.py` | `goodwill/services/` | Master-data writes and audits, guideline versioning, staff reference lookups |
+| `item_search.py`, `pricing_decision.py` | `goodwill/services/` | Attribute lookup and matching, transactional price submission, receipt and barcode/PDF generation |
+| `dashboard_data.py`, `reports_data.py` | `goodwill/data/` | Role-scoped dashboards and history, reprint receipts, report aggregates |
+| `dashboard_router.py`, `dashboard_page.py` | `goodwill/ui/` | Role-based routing, navigation, dashboards, history and tag reprint |
+| `users_page.py`, `configuration_page.py`, `reports_page.py` | `goodwill/ui/` | Account and master-data screens, report filters, charts and PDF export |
+| `guideline_page.py`, `staff_guidelines_page.py`, `guideline_table.py` | `goodwill/ui/` | Administrator editor, staff reference screen, table filtering and sorting |
+| `item_search_page.py`, `style_loader.py` | `goodwill/ui/` | Staff pricing screens and shared CSS loading |
+| `tests_dashboard_data.py` | `tests/` | Now named `test_dashboard_data_legacy.py` and included in normal discovery |
+
+`goodwill/core/paths.py` resolves CSS and relative CA paths from the checkout or the frozen `goodwill_app/` payload. Absolute CA paths remain machine-specific. Application imports now use qualified names such as `from goodwill.services.auth import authenticate`.
+
+### Business call chains
+
+| Workflow | From entry point to result |
+| --- | --- |
+| Login and permissions | `app.py` calls `auth.authenticate` at login and `auth.get_active_user` on authenticated reruns. The router selects the permitted page using the verified role and management access flag. |
+| Accounts and recovery | `users_page` calls `users_service` for account, branch, status and access changes. Account creation commits before the invitation goes through `password_recovery` and `email_delivery`. Recovery links return to `app.py`, where a successful reset consumes the token. |
+| Configuration and guidelines | `configuration_page` calls `configuration_service` to validate and audit master-data changes. `guideline_page` uses `guideline_table` for presentation and `guidelines` for active/versioned records. `staff_guidelines_page` reads the staff catalog through `staff_guidelines_service`. |
+| Pricing and tags | `item_search_page` loads the matching guideline through `item_search`. On submit, `pricing_decision.save_pricing_decision` rechecks staff, branch, guideline and override under the existing transaction, inserts the item and decision, and returns the receipt. The page renders the barcode preview and printable tag from that receipt. |
+| Dashboards, history and reports | `dashboard_page` reads scoped metrics and history through `dashboard_data`. Reprint fetches the stored receipt and uses the pricing label generator. `reports_page` uses `reports_data` for filtered aggregates and builds the PDF from the resulting snapshot. |
+
+### Recent search suggestions
+
+The text-search boxes in User Management, the five Configuration sections, Administrator / Staff Pricing History, Store Staff Guidelines and Attribute Descriptions include a compact **Recent** dropdown next to the search field. Confirm a typed query (Enter or leave the input) to add it to that field’s eight most recent searches. Choose a saved item to fill the existing search field, or select **Clear history** to empty only that field’s suggestions. The original page filters and database queries are unchanged.
+
+The Reprint Tag lookup has the same dropdown, but **only successfully found Tag IDs** are remembered. Search history is kept in the current Streamlit session, isolated by authenticated user and field, and cleared on logout/account switch. It is **not** stored in MySQL or retained across a new session. Login identifiers, passwords and account-recovery inputs do not use search history.
 
 ## Prerequisites
 
@@ -105,7 +137,7 @@ database = "YOUR_GOODWILL_SCHEMA"
 base_url = "http://127.0.0.1:8501"
 ```
 
-This project also supports a complete set of `MYSQL_*` environment variables in cloud deployments. Do not combine partial cloud values with local secrets; `database.py` chooses one complete configuration source.
+This project also supports a complete set of `MYSQL_*` environment variables in cloud deployments. Do not combine partial cloud values with local secrets. `goodwill/core/database.py` chooses one complete configuration source.
 
 **Application credentials** (Store Staff or Administrator login) and **MySQL credentials** are different. Each teammate needs appropriately authorized database access to use the desktop app against a shared server.
 
@@ -263,6 +295,8 @@ Never delete `desktop_packager/` (source code) or `.streamlit/secrets.toml` (you
 4. Use **Test VPN / Database Connection** as appropriate, then save the settings. The program stores credentials **on that user's computer**, not in the shared build.
 5. Goodwill starts its local Streamlit page at <http://127.0.0.1:8501>. The user then logs in with their separate Goodwill account.
 
+To exercise the same desktop launcher from a checkout, run `python desktop_packager/launcher.py` from the activated source environment. It uses the repository's application code and theme, the templates in `desktop_packager/template/`, and the desktop user's local settings.
+
 Per-machine desktop configuration locations:
 
 | OS | Local configuration | Runtime log |
@@ -276,15 +310,21 @@ No database server or records are included in the `.app` / `.exe`. The applicati
 
 ## Testing and troubleshooting
 
-Before publishing a new desktop build, at minimum:
+Run the offline suite in an environment with the project requirements installed. Discovery includes the original standalone dashboard cases. The database and email tests use fixtures.
 
 ```bash
-python -m compileall -q app.py desktop_packager
 python -m unittest discover -s tests -v
+python -m scripts.run_item_search_tests
+python -m scripts.run_pricing_workflow_tests
+python -m compileall -q app.py goodwill scripts desktop_packager tests
 python desktop_packager/build_portable.py --inspect-only
 ```
 
-Also test a **real browser + authorized test database**: Administrator login, Guidelines and Configuration editing, user status changes, staff guideline matching, final decision, tag PDF/barcode creation, reprinting, and reports. Offline unit tests do not replace real MySQL or cross-platform executable tests.
+The two `scripts.run_*` commands are subsets of discovery. For the isolated native macOS build check, also install PyInstaller and run `python tests/e2e/check_mac_build.py`. It creates a temporary build, compares the bundled application files and templates, checks for a synthetic credential canary, and records the signature verification result.
+
+For live validation, the harnesses under `tests/e2e/` create disposable fixtures. `python tests/e2e/run_mariadb.py` requires a working Docker daemon and the MariaDB test image. `python tests/e2e/run_browser.py` additionally requires Node, Playwright and a browser. The fixture migration list currently ends at 008. Workflows using Item Type–scoped Brands require 009 on the disposable schema. Keep integration evidence separate from offline unit results.
+
+On each target OS, launch the native build on a test machine, complete first-time setup with a disposable database, relaunch with the same settings, and exercise administrator edits, staff pricing, tag PDF/barcode, history, reprint and report export.
 
 | Symptom | What to check |
 | --- | --- |
