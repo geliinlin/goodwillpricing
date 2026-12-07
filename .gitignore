@@ -15,6 +15,9 @@ htmlcov/
 .env.*
 !.env.example
 .streamlit/secrets.toml
+# Private instructor profile inputs (never commit)
+instructor_connection.toml
+.goodwill-instructor.toml
 *.pem
 *.key
 
@@ -39,3 +42,16 @@ test-results/
 
 # Local project documentation
 /documentation/
+
+# Local environments and build artifacts
+.venv/
+.venv_backup_*/
+.desktop_build/
+build/
+dist/
+*.app/
+*.exe
+
+# Private database configuration
+.streamlit/secrets.toml
+.goodwill-instructor.toml

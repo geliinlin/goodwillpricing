@@ -135,10 +135,14 @@ def _action(title: str, description: str, symbol: str, route: str,
             _go(on_navigate, route)
 
 
-def _activity(rows: list[dict], *, admin: bool, history: bool = False) -> None:
+def _activity(rows: list[dict], *, admin: bool, history: bool = False,
+              on_tag: Callable[[str], None] | None = None) -> None:
     if not rows:
         message = "No pricing decisions match these filters." if history else "No pricing decisions have been saved yet."
         _html(f'<div class="gw-empty">{message}</div>')
+        return
+    if history and not admin and on_tag is not None:
+        _staff_tag_activity(rows, on_tag)
         return
     head = ('<div class="gw-activity-row gw-activity-head">'
             '<div>Item / Tag</div><div>' + ('Store / Staff' if admin else 'Category') +
@@ -176,6 +180,48 @@ def _activity(rows: list[dict], *, admin: bool, history: bool = False) -> None:
             '</div>'
         )
     _html('<div class="gw-activity">' + head + ''.join(body) + '</div>')
+
+
+def _staff_tag_activity(rows: list[dict], on_tag: Callable[[str], None]) -> None:
+    """Native Streamlit tag buttons; never use injected HTML/JS for navigation."""
+    widths = [2, 1, .9, .9]
+    with st.container(key='gw_history_clickable_table'):
+        with st.container(key='gw_history_clickable_head'):
+            for col, label in zip(st.columns(widths, gap='small'),
+                                  ('ITEM / TAG', 'CATEGORY', 'DATE', 'FINAL PRICE')):
+                with col:
+                    _html(f'<div class="gw-history-column-heading">{label}</div>')
+        for index, row in enumerate(rows):
+            tag = str(row.get('tag_number') or '')
+            row_id = row.get('decision_id', index)
+            with st.container(key=f'gw_history_tag_row_{row_id}'):
+                item, category, date_col, price = st.columns(widths, gap='small',
+                                                             vertical_alignment='center')
+                with item:
+                    _html(f'<div class="gw-activity-main">{_safe(row.get("description") or row.get("category") or "Priced item")}</div>')
+                    if tag and st.button(f'Tag {tag}', key=f'gw_history_open_tag_{row_id}',
+                                         type='tertiary', help='Open saved tag to download or print'):
+                        on_tag(tag)
+                        return
+                    details = f'<div class="gw-activity-sub">Store: {_safe(row.get("branch_name") or "Unknown")}</div>'
+                    if row.get('override_reason'):
+                        details += f'<div class="gw-activity-sub">Override reason: {_safe(row["override_reason"])}</div>'
+                    _html(details)
+                with category:
+                    _html(f'<div class="gw-activity-cell">{_safe(row.get("category"))}</div>')
+                with date_col:
+                    _html(f'<div class="gw-activity-cell">{_time_label(row.get("decision_time"))}</div>')
+                with price:
+                    _html(f'<div class="gw-activity-price">{as_money(row.get("final_price"))}</div>'
+                          f'<div class="gw-activity-sub">Suggested {as_money(row.get("suggested_price"))}</div>')
+
+
+def _open_history_tag(on_navigate: Callable[[str], None], tag: str = '') -> None:
+    # Reprint page is not active yet, so seeding its widget state is safe.
+    # Actual ownership is checked again by get_reprint_receipt on that page.
+    st.session_state['gw_reprint_search'] = tag
+    st.session_state['gw_reprint_tag_input'] = tag or None
+    _go(on_navigate, 'reprint')
 
 
 def _footer() -> None:
@@ -390,9 +436,14 @@ def show_pricing_history(user: Mapping, on_navigate: Callable[[str], None]) -> N
     # Short, single-line summary; filtering still runs in SQL before LIMIT.
     scope_note = 'Older store records may show Unknown' if admin else 'Your decisions only'
     st.caption(f'{len(rows)} decisions shown · Max 200 · {scope_note}')
-    _activity(rows, admin=admin, history=True)
-    if not admin and st.button('Reprint an Existing Tag', key='gw_history_reprint'):
-        _go(on_navigate, 'reprint')
+    if not admin:
+        if st.button('Reprint an Existing Tag', key='gw_history_reprint'):
+            _open_history_tag(on_navigate)
+            return
+        _activity(rows, admin=False, history=True,
+                  on_tag=lambda tag: _open_history_tag(on_navigate, tag))
+    else:
+        _activity(rows, admin=True, history=True)
     _footer()
 
 
@@ -403,6 +454,9 @@ def show_reprint_tag(user: Mapping, on_navigate: Callable[[str], None]) -> None:
         return
     _intro("Store Operations", "Reprint Tag",
            "Find a previously saved tag. Reprinting will not create a new pricing decision.")
+    if st.button("← Back to Pricing History", key="gw_reprint_back_history"):
+        _go(on_navigate, "history")
+        return
     tag = search_input("Existing Tag ID", max_chars=20, key="gw_reprint_tag_input",
                        actor_id=user["user_id"], ui=st, record_on_change=False,
                        placeholder="Enter the Tag ID from your pricing history")

@@ -1,8 +1,9 @@
 """Goodwill Pricing local desktop launcher with first-run browser setup.
 
 The setup page is bound exclusively to 127.0.0.1; it does not expose credentials
-on a public website or bundle credentials into the executable. Once saved, the
-normal local-only Streamlit server starts and opens in the browser.
+on a public website. Standard builds have no bundled credentials; private
+instructor builds may include an explicit database profile. The normal local-only
+Streamlit server starts after configuration is available.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import html
 import json
 import os
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -23,17 +25,31 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+if __package__:
+    from .instructor_profile import PROFILE_NAME, CA_NAME, read_profile
+else:
+    from instructor_profile import PROFILE_NAME, CA_NAME, read_profile
+
 APP_NAME = "GoodwillPricing"
 PORT = 8501
 URL = f"http://127.0.0.1:{PORT}"
 
 
+def instructor_profile_path() -> Path | None:
+    # A source checkout must never automatically load private build credentials.
+    if not getattr(sys, "frozen", False):
+        return None
+    path = resource_root() / "template" / PROFILE_NAME
+    return path if path.is_file() else None
+
+
 def user_dir() -> Path:
+    name = APP_NAME + ("Instructor" if instructor_profile_path() else "")
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP_NAME
+        return Path.home() / "Library" / "Application Support" / name
     if os.name == "nt":
-        return Path(os.environ.get("APPDATA", str(Path.home()))) / APP_NAME
-    return Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / APP_NAME
+        return Path(os.environ.get("APPDATA", str(Path.home()))) / name
+    return Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / name
 
 
 def resource_root() -> Path:
@@ -396,6 +412,57 @@ def run_setup_wizard(secret_path: Path, defaults: dict, *, timeout_seconds: int 
         return state["done"]
 
 
+def initialize_database_settings(secret_path: Path, first_run: bool,
+                                 force_setup: bool) -> bool:
+    """Use a validated private profile, or the existing local-only setup wizard."""
+    private = instructor_profile_path()
+    if private is None:
+        # Preserve the standard distribution and explicit reconfiguration behavior.
+        if first_run or force_setup or not settings_appear_valid(secret_path):
+            return run_setup_wizard(secret_path, team_defaults())
+        return True
+
+    defaults = team_defaults()
+    try:
+        values = read_profile(private)
+        defaults.update({k: values[k] for k in ("host", "port", "user", "database", "ssl_ca")})
+    except ValueError:
+        values = None
+
+    if force_setup:
+        return run_setup_wizard(secret_path, defaults)
+
+    if settings_appear_valid(secret_path):
+        # Respect a previously saved (possibly manually changed) instructor setup.
+        # Never silently overwrite it with the embedded credentials.
+        try:
+            import tomllib
+            local = tomllib.loads(secret_path.read_text(encoding="utf-8"))["mysql"]
+            local.setdefault("port", 3306)
+            valid, error = validate_form(local)
+        except (OSError, ValueError, KeyError, TypeError):
+            valid, error = None, "Invalid saved settings."
+        if valid is not None and error is None and probe_connection(valid):
+            return True
+    elif values is not None and probe_connection(values):
+        # Keep the public CA in the machine profile so moving the .app does not
+        # invalidate a saved absolute path. The private password is stored only
+        # in the private app's own settings using the existing atomic writer.
+        try:
+            if values.get("ssl_ca"):
+                local_ca = secret_path.parent / CA_NAME
+                shutil.copyfile(values["ssl_ca"], local_ca)
+                values["ssl_ca"] = str(local_ca.resolve())
+            save_user_config(secret_path, values)
+            return True
+        except OSError:
+            report("Goodwill Setup", "Could not save the private database configuration on this computer.")
+            return False
+
+    report("Goodwill Database Connection", "Could not connect automatically. Check CMU VPN, database access, and certificate settings. You can retry after reconnecting or enter authorized settings in the local setup page.")
+    return run_setup_wizard(secret_path, defaults)
+
+
 def port_available(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conn:
         try:
@@ -484,10 +551,9 @@ def launch() -> int:
     home.mkdir(parents=True, exist_ok=True)
     secret_path, first_run = prepare_user_config(home)
     force_setup = any(arg in ("--setup", "--configure") for arg in sys.argv[1:])
-    if first_run or force_setup or not settings_appear_valid(secret_path):
-        if not run_setup_wizard(secret_path, team_defaults()):
-            report("Goodwill Setup", "Database configuration was not saved. Reopen Goodwill to try again.")
-            return 2
+    if not initialize_database_settings(secret_path, first_run, force_setup):
+        report("Goodwill Setup", "Database configuration was not saved. Reopen Goodwill to try again.")
+        return 2
     if not port_available(PORT):
         report("Goodwill Already Running", f"Local port {PORT} is in use. Close the existing Goodwill/Streamlit process before launching again.")
         return 3

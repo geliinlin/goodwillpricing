@@ -94,21 +94,35 @@ def _reason_chart(reasons: list[dict], total: int) -> None:
           f'<div class="gw-report-reason-legend">{"".join(legend)}</div></div>')
 
 
+def _staff_counts(row: Mapping) -> tuple[int, int, int, int, int, float]:
+    """Counts and override rate within the selected filters, not lifetime totals."""
+    priced = int(row.get('items_priced') or 0)
+    overrides = int(row.get('override_count') or 0)
+    increased = int(row.get('increase_count') or 0)
+    decreased = int(row.get('decrease_count') or 0)
+    return priced, priced - overrides, overrides, increased, decreased, overrides / priced if priced else 0.0
+
+
 def _staff_table(staff: list[dict], show_all: bool, limit: int) -> None:
     visible = staff if show_all else staff[:5]
     parts = ['<div class="gw-report-table-scroll"><table class="gw-report-table">'
              '<thead><tr><th>Staff Name</th><th>Branch</th>'
-             '<th class="numeric">Items Priced ↓</th><th class="numeric">Avg. Price</th>'
-             '<th class="numeric">Overrides</th></tr></thead><tbody>']
+             '<th class="numeric">Items Priced ↓</th><th class="numeric">No Override</th>'
+             '<th class="numeric">Overrides</th><th class="numeric">Price Increased</th>'
+             '<th class="numeric">Price Decreased</th><th class="numeric">Override Rate</th></tr></thead><tbody>']
     for row in visible:
         name = _h(row.get("staff_name") or "Unknown")
         state = '' if bool(row.get('is_active', True)) else ' <span class="gw-report-inactive">Inactive</span>'
+        priced, matched, overrides, increased, decreased, rate = _staff_counts(row)
         parts.append('<tr>'
                      f'<td>{name}{state}</td>'
                      f'<td>{_h(row.get("branch_name") or "")}</td>'
-                     f'<td class="numeric">{int(row.get("items_priced") or 0):,}</td>'
-                     f'<td class="numeric">{_h(_cash(row.get("average_final_price")))}</td>'
-                     f'<td class="numeric">{int(row.get("override_count") or 0):,}</td>'
+                     f'<td class="numeric">{priced:,}</td>'
+                     f'<td class="numeric">{matched:,}</td>'
+                     f'<td class="numeric">{overrides:,}</td>'
+                     f'<td class="numeric">{increased:,}</td>'
+                     f'<td class="numeric">{decreased:,}</td>'
+                     f'<td class="numeric">{rate:.1%}</td>'
                      '</tr>')
     parts.append('</tbody></table></div>')
     _html(''.join(parts))
@@ -181,18 +195,20 @@ def build_reports_pdf(report: dict) -> bytes:
         reasons.append(["No overrides", "0", "—"])
     story.append(_pdf_table(reasons, [248, 126, 154]))
     story.append(Paragraph('Staff Pricing Activity', styles['GWSection']))
-    activity = [["Staff", "Branch", "Priced", "Avg. price", "Overrides"]]
+    activity = [["Staff", "Branch", "Priced", "No override", "Overrides", "Raised", "Reduced", "Rate"]]
     for row in report['staff']:
         name = str(row.get('staff_name') or 'Unknown')
         if not bool(row.get('is_active', True)):
             name += ' (inactive)'
+        priced, matched, overrides, increased, decreased, rate = _staff_counts(row)
         activity.append([name, str(row.get('branch_name') or ''),
-                         f"{int(row.get('items_priced') or 0):,}",
-                         _cash(row.get('average_final_price')),
-                         f"{int(row.get('override_count') or 0):,}"])
+                         f"{priced:,}", f"{matched:,}", f"{overrides:,}",
+                         f"{increased:,}", f"{decreased:,}", f"{rate:.1%}"])
     if len(activity) == 1:
-        activity.append(["No activity", "", "0", "$0.00", "0"])
-    story.append(_pdf_table(activity, [157, 153, 60, 86, 72], long=True))
+        activity.append(["No activity", "", "0", "0", "0", "0", "0", "0.0%"])
+    story.append(_pdf_table(activity, [108, 110, 45, 60, 54, 47, 52, 52], long=True))
+    story.append(Paragraph('Counts and override rates reflect the selected report filters. '
+                           'An override is a final price different from the linked guideline.', styles['GWBody']))
     story.append(Spacer(1, 12))
     story.append(Paragraph("Source: live MySQL PRICING_DECISION records. "
                            "Overrides compare each decision with its linked historical guideline price. "
@@ -225,8 +241,8 @@ def _pdf_table(data: list[list[str]], widths: list[int], *, long: bool = False):
     safe_data = [data[0]]
     for row in data[1:]:
         safe_data.append([Paragraph(_h(value), cell_style)
-                          if len(str(value)) > 28 else value
-                          for value in row])
+                          if (long and index < 2) or len(str(value)) > 28 else value
+                          for index, value in enumerate(row)])
     obj = (LongTable if long else Table)(safe_data, colWidths=widths, repeatRows=1,
                                         hAlign='LEFT', splitByRow=1)
     obj.setStyle(TableStyle([
@@ -261,13 +277,29 @@ ADJUSTMENT_LABELS = {
 def _valid_selection(key: str, allowed: list) -> None:
     """Clear stale dropdown IDs before Streamlit creates keyed widgets."""
     if key in st.session_state and st.session_state[key] not in allowed:
-        st.session_state.pop(key, None)
+        st.session_state[key] = allowed[0]
+
+
+ALL_FILTER = 'all'
+REPORT_DEFAULTS = {
+    'gw_reports_branch': ALL_FILTER, 'gw_reports_staff': ALL_FILTER,
+    'gw_reports_days': 7, 'gw_reports_category': ALL_FILTER,
+    'gw_reports_item_type': ALL_FILTER, 'gw_reports_adjustment': 'all',
+    'gw_reports_show_all_staff': False,
+}
 
 
 def _reset_filters() -> None:
-    for key in FILTER_KEYS:
-        st.session_state.pop(key, None)
-    st.rerun()
+    # Run as an on_click callback, before any keyed widget is instantiated.
+    # Assign defaults instead of deleting live widget keys: Streamlit may
+    # otherwise recreate a deleted key from the existing browser widget state.
+    # Explicit All sentinel keeps the visible dropdown selected (None can be
+    # interpreted as no selection by Streamlit).
+    for key, value in REPORT_DEFAULTS.items():
+        st.session_state[key] = value
+    today = datetime.now(ZoneInfo('America/Detroit')).date()
+    st.session_state['gw_reports_start_date'] = today - timedelta(days=29)
+    st.session_state['gw_reports_end_date'] = today
 
 
 def show_admin_reports(user: Mapping) -> None:
@@ -296,10 +328,10 @@ def show_admin_reports(user: Mapping) -> None:
     category_names = {int(x['category_id']): str(x['category_name']) for x in options['categories']}
     item_type_names = {int(x['item_type_id']): str(x['item_type_name']) for x in options['item_types']}
     branch_names[UNKNOWN_BRANCH] = 'Unknown'
-    _valid_selection('gw_reports_branch', [None, *branch_names])
+    _valid_selection('gw_reports_branch', [ALL_FILTER, *branch_names])
     _valid_selection('gw_reports_days', [7, 30, 90, 365, 'custom'])
-    _valid_selection('gw_reports_category', [None, *category_names])
-    _valid_selection('gw_reports_item_type', [None, *item_type_names])
+    _valid_selection('gw_reports_category', [ALL_FILTER, *category_names])
+    _valid_selection('gw_reports_item_type', [ALL_FILTER, *item_type_names])
     _valid_selection('gw_reports_adjustment', list(ADJUSTMENTS))
 
     with st.container(key='gw_reports_filters'):
@@ -307,17 +339,16 @@ def show_admin_reports(user: Mapping) -> None:
         with caption_col:
             _html('<div class="gw-report-filter-heading">Report filters</div>')
         with reset_col:
-            if st.button('Reset filters', key='gw_reports_reset', width="stretch"):
-                _reset_filters()
-                return
+            st.button('Reset filters', key='gw_reports_reset', width="stretch",
+                      on_click=_reset_filters)
         # Keep all six filters visible together; custom dates appear below only when used.
         (col_branch, col_staff, col_period, col_category,
          col_type, col_adjustment) = st.columns(
             [1.15, 1.35, 1.1, 1.2, 1.1, 1.55], gap='small')
         with col_branch:
             branch_id = st.selectbox(
-                'Branch', [None, *branch_names],
-                format_func=lambda x: 'All branches' if x is None else branch_names[x],
+                'Branch', [ALL_FILTER, *branch_names],
+                format_func=lambda x: 'All branches' if x == ALL_FILTER else branch_names[x],
                 key='gw_reports_branch')
         # An employee may have transactions in several branches after a transfer.
         staff_names = {
@@ -325,11 +356,11 @@ def show_admin_reports(user: Mapping) -> None:
             (' (inactive)' if not bool(s['is_active']) else '')
             for s in options['staff']
         }
-        _valid_selection('gw_reports_staff', [None, *staff_names])
+        _valid_selection('gw_reports_staff', [ALL_FILTER, *staff_names])
         with col_staff:
             staff_id = st.selectbox(
-                'Store Staff', [None, *staff_names],
-                format_func=lambda x: 'All staff' if x is None else staff_names[x],
+                'Store Staff', [ALL_FILTER, *staff_names],
+                format_func=lambda x: 'All staff' if x == ALL_FILTER else staff_names[x],
                 key='gw_reports_staff')
         with col_period:
             period = st.selectbox(
@@ -339,13 +370,13 @@ def show_admin_reports(user: Mapping) -> None:
                 key='gw_reports_days')
         with col_category:
             category_id = st.selectbox(
-                'Category', [None, *category_names],
-                format_func=lambda x: 'All categories' if x is None else category_names[x],
+                'Category', [ALL_FILTER, *category_names],
+                format_func=lambda x: 'All categories' if x == ALL_FILTER else category_names[x],
                 key='gw_reports_category')
         with col_type:
             item_type_id = st.selectbox(
-                'Item Type', [None, *item_type_names],
-                format_func=lambda x: 'All item types' if x is None else item_type_names[x],
+                'Item Type', [ALL_FILTER, *item_type_names],
+                format_func=lambda x: 'All item types' if x == ALL_FILTER else item_type_names[x],
                 key='gw_reports_item_type')
         with col_adjustment:
             adjustment = st.selectbox(
@@ -365,6 +396,10 @@ def show_admin_reports(user: Mapping) -> None:
                     'End date (inclusive)', value=local_today,
                     key='gw_reports_end_date')
 
+    branch_id, staff_id, category_id, item_type_id = (
+        None if value == ALL_FILTER else value
+        for value in (branch_id, staff_id, category_id, item_type_id)
+    )
     try:
         # One data call uses the same WHERE parameters in every report metric.
         kwargs = {'days': period if isinstance(period, int) else 30,
@@ -446,9 +481,10 @@ def show_admin_reports(user: Mapping) -> None:
 
     with st.container(key='gw_reports_staff_panel'):
         _html('<div class="gw-report-panel-title">Staff Pricing Activity</div>'
-              '<div class="gw-report-panel-sub">Items priced · Average price · Overrides</div>')
+              '<div class="gw-report-panel-sub">Items priced · Guideline adherence · Adjustment counts and rates</div>')
         showing_all = bool(st.session_state.get('gw_reports_show_all_staff', False))
         _staff_table(report['staff'], showing_all, report['staff_limit'])
+        st.caption('Override rate = overrides ÷ items priced within the selected filters.')
         if any(str(row.get('branch_name', '')).startswith('Not recorded')
                for row in report['staff']):
             st.caption('Some historical pricing decisions have no saved branch snapshot. '

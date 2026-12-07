@@ -280,10 +280,15 @@ def get_report_snapshot(
                         ELSE COALESCE(b.Branch_Name, 'Unknown branch') END AS branch_name,
                    u.User_Is_Active AS is_active,
                    COUNT(*) AS items_priced,
-                   AVG(d.Decision_Final_Price) AS average_final_price,
                    SUM(CASE WHEN d.Decision_Final_Price <>
                                  g.Guideline_Suggested_Price THEN 1 ELSE 0 END)
-                       AS override_count
+                       AS override_count,
+                   SUM(CASE WHEN d.Decision_Final_Price >
+                                 g.Guideline_Suggested_Price THEN 1 ELSE 0 END)
+                       AS increase_count,
+                   SUM(CASE WHEN d.Decision_Final_Price <
+                                 g.Guideline_Suggested_Price THEN 1 ELSE 0 END)
+                       AS decrease_count
             FROM PRICING_DECISION AS d
             JOIN PRICING_GUIDELINE AS g ON g.Guideline_Id = d.Guideline_Id
             JOIN STORE_STAFF AS ss ON ss.Staff_Id = d.Staff_Id

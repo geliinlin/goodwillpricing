@@ -30,8 +30,8 @@ def fixture(reasons=None, staff=None, **metric_changes):
         staff if staff is not None else [{'staff_id': 8, 'staff_name': 'Ashley Brennan',
                                          'branch_name': 'Mount Pleasant',
                                          'is_active': 1, 'items_priced': 5,
-                                         'average_final_price': Decimal('12.50'),
-                                         'override_count': 2}],
+                                         'override_count': 2, 'increase_count': 1,
+                                         'decrease_count': 1}],
     ]
 
 
@@ -75,6 +75,12 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(snap['reasons'][0]['reason'], 'Stain')
         self.assertEqual(snap['reasons'][0]['share'], 1)
         self.assertEqual(len(snap['staff']), 1)
+        self.assertEqual(snap['staff'][0]['increase_count'], 1)
+        self.assertEqual(snap['staff'][0]['decrease_count'], 1)
+        staff_sql = con.statements[5][0]
+        self.assertIn('AS increase_count', staff_sql)
+        self.assertIn('AS decrease_count', staff_sql)
+        self.assertNotIn('AVG(d.Decision_Final_Price)', staff_sql)
         self.assertEqual(len(con.statements), 6)
         self.assertEqual(con.statements[2][1], (datetime(2026, 10, 24), datetime(2026, 11, 23)))
         self.assertIn('Guideline_Suggested_Price', con.statements[2][0])

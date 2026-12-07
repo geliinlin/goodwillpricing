@@ -2,7 +2,8 @@
 
 Place desktop_packager/ inside the goodwillpricing repo. Run from same OS
 as intended recipients, in a venv with all project dependencies installed.
-Never bundles secrets.toml, .env, databases, or private keys.
+Standard builds never bundle credentials. An explicitly requested private
+instructor build embeds only its designated database connection profile.
 """
 from __future__ import annotations
 import argparse
@@ -13,6 +14,11 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+
+if __package__:
+    from .instructor_profile import PROFILE_NAME, CA_NAME, read_profile, profile_text
+else:
+    from instructor_profile import PROFILE_NAME, CA_NAME, read_profile, profile_text
 
 # Only these application inputs belong in the desktop payload. The launcher
 # templates are validated and added separately by build().
@@ -92,10 +98,23 @@ def validate_team_profile(packager: Path) -> None:
         raise SystemExit("Desktop reset links must remain local only")
 
 
-def build(project: Path, inspect_only: bool = False) -> None:
+def build(project: Path, inspect_only: bool = False,
+          instructor_config: Path | None = None) -> None:
     packager = Path(__file__).resolve().parent
     validate_team_profile(packager)
+    private_values = None
+    if instructor_config is not None:
+        profile = instructor_config.expanduser().resolve()
+        if profile.is_relative_to(project.resolve()):
+            raise SystemExit("Keep the private instructor profile outside the project repository.")
+        try:
+            private_values = read_profile(profile)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
+        print("PRIVATE instructor build: database credentials are extractable. Do not publish.")
     work = project / ".desktop_build"
+    if private_values is not None:
+        work = work / "instructor"
     stage = work / "goodwill_app"
     count = stage_project(project, stage)
     print(f"Staged {count} application files without secrets in: {stage}")
@@ -123,9 +142,27 @@ def build(project: Path, inspect_only: bool = False) -> None:
         if file.name != "__init__.py":
             module = ".".join(file.relative_to(stage).with_suffix("").parts)
             opts += ["--hidden-import", module]
-    opts += data_args + [str(packager / "launcher.py")]
-    print("Building GoodwillPricing for:", sys.platform)
-    subprocess.run(opts, cwd=project, check=True)
+    private_stage = work / "private_template"
+    try:
+        if private_values is not None:
+            if private_stage.exists():
+                shutil.rmtree(private_stage)
+            private_stage.mkdir(mode=0o700)
+            profile_path = private_stage / PROFILE_NAME
+            fd = os.open(profile_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(profile_text(private_values))
+            data_args.extend(["--add-data", f"{profile_path}{sep}template"])
+            if private_values.get("ssl_ca"):
+                ca = private_stage / CA_NAME
+                shutil.copyfile(private_values["ssl_ca"], ca)
+                data_args.extend(["--add-data", f"{ca}{sep}template"])
+        opts += data_args + [str(packager / "launcher.py")]
+        print("Building GoodwillPricing for:", sys.platform)
+        subprocess.run(opts, cwd=project, check=True)
+    finally:
+        if private_values is not None and private_stage.exists():
+            shutil.rmtree(private_stage)
     dist = work / "dist"
     if sys.platform == "darwin":
         print(f"Build output (Mac): {dist / 'GoodwillPricing.app'}")
@@ -140,5 +177,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--inspect-only", action="store_true", help="Stage and audit files, without PyInstaller")
+    parser.add_argument("--instructor-config", type=Path,
+                        help="PRIVATE build only: absolute or local path to an authorized MySQL TOML profile outside the repo")
     args = parser.parse_args()
-    build(args.project.resolve(), args.inspect_only)
+    build(args.project.resolve(), args.inspect_only, args.instructor_config)

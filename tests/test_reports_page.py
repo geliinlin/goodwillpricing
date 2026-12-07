@@ -26,7 +26,7 @@ def sample_report():
             'reasons':[{'reason':'Stain','count':2,'share':1.0}],
             'staff':[{'staff_name':'Ashley Brennan','branch_name':'Mount Pleasant',
                       'is_active':1,'items_priced':5,
-                      'average_final_price':Decimal('12.50'),'override_count':2}],
+                      'override_count':2, 'increase_count':1, 'decrease_count':1}],
             'staff_limit':500}
 
 
@@ -164,15 +164,29 @@ class ReportPageTests(unittest.TestCase):
         page.show_admin_reports(ADMIN)
         self.assertIsNone(self.query.call_args.kwargs['staff_id'])
 
-    def test_reset_clears_all_report_filters_and_reruns(self):
-        self.ui.session_state.update(gw_reports_days='custom',gw_reports_branch=1,
-                                     gw_reports_staff=8, gw_reports_adjustment='overrides')
-        self.ui.buttons['gw_reports_reset']=True
+    def test_reset_callback_restores_defaults_before_widgets(self):
+        from datetime import date, timedelta
+        self.ui.session_state.update(gw_reports_days='custom', gw_reports_branch=1,
+            gw_reports_staff=8, gw_reports_category=4, gw_reports_item_type=3,
+            gw_reports_adjustment='overrides', gw_reports_show_all_staff=True,
+            gw_reports_start_date=date(2026, 1, 1), gw_reports_end_date=date(2026, 1, 2),
+            unrelated='keep')
+        # The existing fake does not execute callbacks. Capture the registered
+        # callback, then execute it before the next simulated full render.
         page.show_admin_reports(ADMIN)
-        self.assertEqual(self.ui.reruns,1)
-        self.query.assert_not_called()
-        for key in page.FILTER_KEYS:
-            self.assertNotIn(key,self.ui.session_state)
+        reset = next(kw for label, kw in self.ui.button_calls if label == 'Reset filters')
+        self.assertIs(reset['on_click'], page._reset_filters)
+        reset['on_click']()
+        page.show_admin_reports(ADMIN)
+        self.assertEqual(self.query.call_args.kwargs, dict(days=7, branch_id=None,
+            staff_id=None, category_id=None, item_type_id=None, adjustment='all'))
+        for key, value in page.REPORT_DEFAULTS.items():
+            self.assertEqual(self.ui.session_state[key], value)
+        today = page.datetime.now(page.ZoneInfo('America/Detroit')).date()
+        self.assertEqual(self.ui.session_state['gw_reports_start_date'], today - timedelta(days=29))
+        self.assertEqual(self.ui.session_state['gw_reports_end_date'], today)
+        self.assertEqual(self.ui.session_state['unrelated'], 'keep')
+        self.assertEqual(self.ui.reruns, 0)  # callback itself must not trigger rerun
 
     def test_permissions_block_staff_before_filter_options_query(self):
         page.show_admin_reports(STAFF)

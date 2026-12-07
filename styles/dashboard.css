@@ -138,3 +138,27 @@
         white-space: normal;
     }
 }
+
+
+/* Staff-only clickable history rows retain the original four-column structure. */
+.st-key-gw_history_clickable_table {
+    background: var(--gw-surface); border: 1px solid var(--gw-border);
+    border-radius: 12px; overflow: hidden; gap: 0 !important;
+}
+.st-key-gw_history_clickable_head {
+    background: var(--gw-surface-muted); padding: 13px 21px;
+    border-bottom: 1px solid var(--gw-border);
+}
+.gw-history-column-heading {
+    color: var(--gw-muted); font-size: 11px; font-weight: 700;
+    letter-spacing: .025em;
+}
+[class*="st-key-gw_history_tag_row_"] {
+    padding: 12px 21px; border-bottom: 1px solid var(--gw-border);
+}
+[class*="st-key-gw_history_tag_row_"]:last-child { border-bottom: none; }
+[class*="st-key-gw_history_open_tag_"] button {
+    min-height: 24px !important; padding: 0 !important;
+    color: var(--gw-brand) !important; text-decoration: underline;
+    text-underline-offset: 2px; font-size: 12px !important;
+}
